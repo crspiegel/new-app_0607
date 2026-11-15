@@ -2054,7 +2054,10 @@ const LEGACY_MEMBER_KEY = "cra_member"; // pre-LMS {id, grade}: deleted on sight
 // lms_login issues 43-char base64url tokens; anything else in storage is junk
 // (and could not even go into a request header) — drop it.
 const LMS_TOKEN_RE = /^[A-Za-z0-9_-]{8,256}$/;
+// D92: the teacher's classes on the admin top bar (renderAdminWho).
+const adminOrg = { classes: null, loading: false, seq: 0 };
 function saveLmsSession(token, info) {
+  if (token !== lmsToken) resetAdminOrg(); // another login: nothing kept
   lmsToken = token;
   state.lms = {
     role: info.role,
@@ -2071,6 +2074,7 @@ function saveLmsSession(token, info) {
   }
 }
 function clearLmsSession() {
+  resetAdminOrg();
   lmsToken = null;
   state.lms = null;
   try {
@@ -2326,32 +2330,105 @@ function updateAdminUI() {
     );
   }
   if (logoutBtn) logoutBtn.hidden = !signedIn;
-  // Admin top bar: who is signed in, with the role — "최고관리자",
-  // "<branch> · 지사" or "<teacher's name> · 선생님" (3B-2b-2). Plain text;
-  // a long name is cut with "…" and the role stays readable.
-  // Without a name the role word alone is shown (no "선생님 · 선생님").
+  renderAdminWho();
+  applyAdminMenu();
+}
+
+// D92: the teacher's classes for the admin top bar — the names of the active
+// classes it teaches (lms_managed_class_ids), by name; null = not known yet.
+// Read only when a teacher opens the admin screen (and taken from
+// lms-admin.js loadLmsData, which reads the same two lists); emptied on every
+// login / logout so another account never sees them. `seq` drops answers
+// that come back after such a change. (adminOrg itself is declared above
+// saveLmsSession, which empties it.)
+function resetAdminOrg() {
+  adminOrg.classes = null;
+  adminOrg.loading = false;
+  adminOrg.seq += 1;
+}
+// A read of the classes starts: its `seq`, given back to adminOrgEnd.
+function adminOrgBegin() {
+  adminOrg.loading = true;
+  return adminOrg.seq;
+}
+// `rows` = the classes the caller can read, `managedIds` = the ids it
+// manages; both null when the read failed (the bar keeps the branch only).
+function adminOrgEnd(seq, rows, managedIds) {
+  if (seq !== adminOrg.seq) return; // another account since
+  adminOrg.loading = false;
+  if (rows && managedIds) {
+    const managed = new Set(managedIds.map((id) => String(id)));
+    adminOrg.classes = rows
+      .filter((k) => k.active && managed.has(String(k.id)))
+      .map((k) => String(k.name))
+      .sort((a, b) => a.localeCompare(b, "ko"));
+  }
+  renderAdminWho();
+}
+async function loadAdminOrg() {
+  if (adminRole() !== "teacher" || !sb) return;
+  if (adminOrg.classes || adminOrg.loading) return;
+  const seq = adminOrgBegin();
+  try {
+    const [classes, managed] = await Promise.all([
+      sb.from("classes").select("id,name,active"),
+      sb.rpc("lms_managed_class_ids"),
+    ]);
+    if (classes.error || managed.error) adminOrgEnd(seq, null, null);
+    else adminOrgEnd(seq, classes.data || [], managed.data || []);
+  } catch {
+    adminOrgEnd(seq, null, null);
+  }
+}
+// "새싹반" · "새싹반 외 2개" · "맡은 반 없음".
+function adminOrgClassText(names) {
+  if (!names.length) return "맡은 반 없음";
+  if (names.length === 1) return names[0];
+  return `${names[0]} 외 ${names.length - 1}개`;
+}
+
+// Admin top bar: who is signed in (3B-2b-2, D92). The top admin reads
+// "최고관리자"; a branch account [<branch>] "지사"; a teacher
+// [<branch> · <its classes>] "<name> · 선생님". [ ] = the affiliation box
+// (on a phone the upper of two lines). Plain text only (textContent / title);
+// a long box text is cut with "…", the role word always whole. Without a
+// name the role word alone is shown (no "선생님 · 선생님"); a branch account
+// without a branch name reads "지사 계정" as before.
+function renderAdminWho() {
+  const box = document.getElementById("adminWhoBox");
+  const org = document.getElementById("adminWhoOrg");
   const who = document.getElementById("adminWho");
   const whoRole = document.getElementById("adminWhoRole");
+  const role = adminRole();
   const lms = state.lms || {};
-  const whoName =
-    role === "branch"
-      ? lms.branch_name
-      : role === "teacher"
-        ? lms.display_name
-        : "";
-  const roleWord =
-    role === "admin"
-      ? "최고관리자"
-      : role === "branch"
-        ? "지사"
-        : role === "teacher"
-          ? "선생님"
-          : "";
-  if (who) {
-    who.textContent = whoName || (role === "branch" ? "지사 계정" : roleWord);
+  const branch = role === "branch" || role === "teacher" ? lms.branch_name : "";
+  let orgText = "";
+  let orgTitle = "";
+  let name = "";
+  let roleWord = "";
+  if (role === "admin") {
+    roleWord = "최고관리자";
+  } else if (role === "branch") {
+    orgText = branch || "";
+    roleWord = branch ? "지사" : "지사 계정";
+  } else if (role === "teacher") {
+    const classes = adminOrg.classes;
+    const parts = [branch];
+    if (classes) parts.push(adminOrgClassText(classes));
+    orgText = parts.filter(Boolean).join(" · ");
+    if (classes && classes.length > 1) orgTitle = classes.join(", ");
+    name = lms.display_name || "";
+    roleWord = "선생님";
   }
-  if (whoRole) whoRole.textContent = whoName ? ` · ${roleWord}` : "";
-  applyAdminMenu();
+  if (org) {
+    org.textContent = orgText;
+    org.hidden = !orgText;
+    if (orgTitle) org.title = orgTitle;
+    else org.removeAttribute("title");
+  }
+  if (box) box.classList.toggle("has-org", Boolean(orgText));
+  if (who) who.textContent = name || roleWord;
+  if (whoRole) whoRole.textContent = name ? ` · ${roleWord}` : "";
 }
 
 // D50: the branch of the last LMS login on this device (its id and display
@@ -2836,6 +2913,9 @@ function adminFollowRoute({ reopen = false } = {}) {
   if (activity) activity.want(student);
   if (opening || adminCurrentView !== view) setAdminView(view);
   else if (activity) activity.open();
+  // D92: a teacher's classes for the top bar — skipped when known or when
+  // the view just opened is reading them already (loadLmsData)
+  if (opening) loadAdminOrg();
   if (opening) showScreen("admin");
   if (view === "board" && window.craBoardAdmin) {
     window.craBoardAdmin.follow(editor);

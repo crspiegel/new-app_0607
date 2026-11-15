@@ -256,6 +256,9 @@ async function loadLmsData() {
   if (!sb) return false;
   const load = (lmsAdmin.load += 1);
   const role = adminRole();
+  // D92: a teacher's admin top bar shows its classes — taken from these same
+  // two lists (no extra request); adminOrgEnd drops it after another login.
+  const orgSeq = role === "teacher" ? adminOrgBegin() : null;
   const [members, classes, branches, managed] = await Promise.all([
     sb.rpc("lms_member_list"),
     sb.from("classes").select("id,branch_id,name,teacher_id,active"),
@@ -265,6 +268,10 @@ async function loadLmsData() {
       : sb.rpc("lms_managed_class_ids"),
   ]);
   if (load !== lmsAdmin.load) return false; // a newer load is on its way
+  if (orgSeq !== null) {
+    if (classes.error || managed.error) adminOrgEnd(orgSeq, null, null);
+    else adminOrgEnd(orgSeq, classes.data || [], managed.data || []);
+  }
   if (members.error || classes.error || branches.error || managed.error) {
     return false;
   }
@@ -430,14 +437,30 @@ function filteredMembers() {
     );
 }
 
-// The member table: 아이디 · 이름 · 역할 · (지사, top admin) · 반 · 상태.
-// Row actions under the ID: [활동] (a student the caller may see, D91-6) ·
-// 수정 · 잠금 해제 (locked) · 비활성화/활성화 · 삭제 (top admin, two clicks)
-// — only on members the caller may manage.
+// D92: the first column reads "아이디 (이름)" — the ID bold, the name in
+// plain weight after it (just the ID when there is no name). Plain text.
+const MEMBER_ID_COL = "아이디 (이름)";
+function memberIdCell(m, actions) {
+  const cell = primaryCell(MEMBER_ID_COL, m.login_id, actions);
+  const name = m.display_name ? String(m.display_name) : "";
+  if (name) {
+    const sub = document.createElement("span");
+    sub.className = "lms-member-name";
+    sub.textContent = `(${name})`;
+    cell.title.after(" ", sub);
+  }
+  return cell.td;
+}
+
+// The member table: 아이디 (이름) · 역할 · (지사, top admin) · 반 · 상태 (D92:
+// the 이름 column went into the first one). Row actions under the ID:
+// [활동] (a student the caller may see, D91-6) · 수정 · 잠금 해제 (locked) ·
+// 비활성화/활성화 · 삭제 (top admin, two clicks) — only on members the
+// caller may manage.
 function renderMemberList() {
   if (!lmsMemberList) return;
   const isTop = adminRole() === "admin";
-  const columns = ["아이디", "이름", "역할"];
+  const columns = [MEMBER_ID_COL, "역할"];
   if (isTop) columns.push("지사");
   columns.push("반", "상태");
   const body = document.createElement("tbody");
@@ -491,8 +514,7 @@ function renderMemberList() {
       status.append(lock);
     }
     row.append(
-      primaryCell("아이디", m.login_id, actions).td,
-      makeCell("이름", m.display_name || "—"),
+      memberIdCell(m, actions),
       makeCell("역할", ROLE_LABELS[m.role] || ""),
     );
     if (isTop) row.append(makeCell("지사", m.branch_name || "—"));

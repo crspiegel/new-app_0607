@@ -22,9 +22,11 @@ test.beforeEach(async ({}, testInfo) => {
 test("admin layout: user header and footer hidden; bar shows who; site view restores them", async ({
   browser,
 }) => {
+  // D92: a branch account's name moved into the affiliation box — the name
+  // part reads the role word "지사" now
   const cases = [
     ["admin", "최고관리자"],
-    ["branch", "지사A"],
+    ["branch", "지사"],
     ["teacher", "선생님1"],
   ];
   for (const [role, who] of cases) {
@@ -449,27 +451,31 @@ test("admin tables: row buttons have 44 px press areas that never overlap (P4)",
 test("admin bar: who is signed in — plain bar text with the role (P5)", async ({
   browser,
 }) => {
+  // [org box] + name · role (D92: the branch / teacher affiliation box)
   const cases = [
-    ["admin", "최고관리자"],
-    ["branch", "지사A · 지사"],
-    ["teacher", "선생님1 · 선생님"],
+    ["admin", "", "최고관리자"],
+    ["branch", "지사A", "지사"],
+    ["teacher", "지사A · A1반", "선생님1 · 선생님"],
   ];
-  for (const [role, text] of cases) {
+  for (const [role, org, text] of cases) {
     const context = await browser.newContext({ viewport: DESKTOP });
     const page = await context.newPage();
     await stubLms(page, { role });
     await openAdmin(page);
     const who = page.locator(".adm-who");
-    await expect(who, role).toHaveText(text);
+    await expect(who.locator(".adm-who-text"), role).toHaveText(text);
+    if (org) await expect(who.locator(".adm-who-org"), role).toHaveText(org);
+    else await expect(who.locator(".adm-who-org"), role).toBeHidden();
     const look = await who.evaluate((el) => {
       const bar = getComputedStyle(el.closest(".adm-bar")).color;
       return {
         tag: el.tagName,
         inLink: Boolean(el.closest("a, button")),
         cursor: getComputedStyle(el).cursor,
-        colors: [el, ...el.querySelectorAll("*")].map(
-          (n) => getComputedStyle(n).color,
-        ),
+        colors: [
+          el,
+          ...el.querySelectorAll(".adm-who-text, .adm-who-text *"),
+        ].map((n) => getComputedStyle(n).color),
         bar,
       };
     });

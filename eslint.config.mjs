@@ -253,6 +253,8 @@ export default [
         adminRole: "readonly",
         adminViewOpeners: "readonly",
         adminWindowClosers: "readonly",
+        adminOrgBegin: "readonly", // D92: the teacher's classes on the top bar
+        adminOrgEnd: "readonly",
       },
     },
     rules: {

@@ -4326,16 +4326,45 @@ body.admin-mode .app-shell {
   padding: 0;
 }
 /* Who is signed in: plain bar text (not a link), the name cut with "…" when
-   long, the role word always whole (3B-2b-2). */
+   long, the role word always whole (3B-2b-2). D92: a branch account and a
+   teacher also show their affiliation in a box before it — [지사] /
+   [지사 · 반]; the box gives way first when space runs out (cut with "…"). */
 .adm-who {
   display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  max-width: 260px;
+  max-width: 480px;
   padding: 0 8px;
   color: inherit;
   font-size: 13px;
   white-space: nowrap;
   cursor: default;
+}
+.adm-who-org {
+  flex: 0 1000 auto; /* shrinks long before the name does */
+  min-width: 0;
+  overflow: hidden;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.adm-who-text {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.adm-who.has-org .adm-who-text {
+  max-width: 200px;
+}
+/* narrow PCs: room for the title, 사이트 보기 and 로그아웃 */
+@media (max-width: 999.98px) {
+  .adm-who {
+    max-width: 340px;
+  }
 }
 .adm-who-name {
   min-width: 0;
@@ -4930,9 +4959,33 @@ body.admin-mode .app-shell {
   .adm-brand-site {
     display: none; /* the title reads "관리자" on a phone */
   }
+  /* D92: up to two lines, right-aligned — the affiliation above (13px bold
+     white), the name and role below (11px grey); one line = like the upper */
   .adm-who {
-    max-width: 40vw;
+    max-width: min(200px, calc(100vw - 200px));
     padding: 0 4px;
+    color: #fff;
+    font-weight: 700;
+  }
+  .adm-who.has-org {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 1px;
+  }
+  .adm-who.has-org .adm-who-org {
+    flex: none;
+    max-width: 100%;
+    padding: 0;
+    background: none;
+    line-height: 17px;
+  }
+  .adm-who.has-org .adm-who-text {
+    max-width: 100%;
+    color: #c3c4c7;
+    font-weight: 400;
+    font-size: 11px;
+    line-height: 14px;
   }
   .adm-side {
     width: 220px;
@@ -9974,25 +10027,30 @@ legend.rb-ed-panel-title + * {
     min-width: 760px;
   }
 }
-/* a student's page */
+/* a student's page. D92: Back is a button (white, the accent border, 36px;
+   44px on a phone) — its hover as .adm-btn-secondary. */
 .sa-back {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: 4px;
-  min-height: 32px;
-  margin: -6px 0 -8px;
-  padding: 0 4px 0 0;
-  border: 0;
-  background: none;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--adm-accent);
+  border-radius: 3px;
+  background: #fff;
   color: var(--adm-accent);
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
 }
 .sa-back:hover {
+  border-color: var(--adm-accent-dark);
+  background: var(--adm-accent-soft);
   color: var(--adm-accent-dark);
-  text-decoration: underline;
 }
 .sa-who {
   display: flex;
@@ -10244,7 +10302,7 @@ legend.rb-ed-panel-title + * {
     padding: 8px 12px;
   }
   .sa-back {
-    min-height: 44px;
+    height: 44px;
   }
   .sa-detail-period {
     width: 100%;
