@@ -1628,6 +1628,33 @@ noreferrer">`(클릭 처리는 계속 `button.bd-att-dl`만). 새 종류의 설�
   `tests/student-activity-view.spec.js`(화면 10, 운영 Supabase 차단) · 읽기 전용 점검 `supabase/lms/verify-student-activity-view.sql`(12행) ·
   D90 점검 13번 허용 목록에 4개 추가. 사진 `docs/screenshots/activity/`.
 
+## 관리자 머리줄 소속 · 회원 관리 "아이디 (이름)" · 학생 상세 뒤로 버튼 (`2026-11-15`, PM 지시서 D92)
+
+- **화면 코드만**(서버·운영 SQL 0). 스펙 "Admin Affiliation · Member IDs · Student Back".
+- **머리줄(`renderAdminWho`, app.js):** `#adminWhoBox.adm-who` 안에 소속 상자 `#adminWhoOrg`(없으면 `hidden`) + `.adm-who-text`(이름
+  `#adminWho` · 역할 `#adminWhoRole`). 지사 = [지사 이름] `지사`(이름 칸이 역할 글자 — 지사 이름이 상자로 옮겨 감), 선생님 = [지사 · 반 글자]
+  `이름 · 선생님`. 상자가 있으면 `.adm-who`에 `has-org` → 휴대폰(782px 미만)은 세로 두 줄·오른쪽 맞춤, 상자 배경 없음. 상자는
+  `flex-shrink: 1000`이라 자리가 모자라면 상자가 먼저 `…`로 줄고, 이름(최대 200px)·역할은 그 뒤. PC 최대 480px(1000px 미만 340px),
+  휴대폰 `min(200px, 100vw - 200px)` — 긴 이름에서도 제목이 안 잘림(782px = 테스트, 휴대폰 320~390px = 측정).
+- **반 글자 데이터(`adminOrg`, app.js):** `classes`(null = 아직 모름) · `loading` · `seq`. 읽기 2건(`classes` 표 + `lms_managed_class_ids`) =
+  `loadAdminOrg()` — **선생님이 관리자 화면을 열 때(`adminFollowRoute`의 opening)만**, 이미 알거나 읽는 중이면 건너뜀. 회원·반·일괄 등록
+  화면의 `loadLmsData()`가 같은 두 목록을 읽으므로 거기서 `adminOrgBegin/End`로 머리줄도 채운다 → 회원 관리로 열면 요청이 **두 번 나가지
+  않음**(opener가 `loadLmsData`를 동기로 시작해 `loading`이 먼저 켜지기 때문 — opener 뒤에 `loadAdminOrg()`를 부르는 순서가 중요). 학생
+  활동으로 열면 1건씩. 지사·최고관리자는 0건. 읽기 실패 = 지사 이름만(문구 없음).
+- **비움:** `clearLmsSession()`(로그아웃·로그인 끝남·관리자 @ 로그인)과 다른 토큰의 `saveLmsSession()`이 `resetAdminOrg()`(seq +1 → 늦게 온
+  앞 계정 답은 버림). 같은 토큰으로 다시 저장하는 페이지 로드 확인(`restoreLmsSession`)은 비우지 않음. `adminOrg`는 `saveLmsSession`보다
+  위에 선언(classic script라 아래에 두면 TDZ 위험).
+- **회원 관리 첫 칸:** `memberIdCell()` — `primaryCell`의 굵은 아이디 뒤에 `" "` + `.lms-member-name`(`(이름)`, textContent). 머리글·
+  `data-colname` = `아이디 (이름)`. [자세히 보기] 접근성 이름은 아이디 기준 그대로. 반 화면 학생 줄(`아이디 · 이름`)·담당 선생님 선택(`이름
+(아이디)`)·일괄 등록·수정 창·학생 활동 목록은 그대로.
+- **뒤로 버튼:** `.sa-back`만 바꿈(흰 바탕·1px 파랑 테두리·높이 36px, 휴대폰 44px, hover = `.adm-btn-secondary`). 예전 음수 여백
+  (`margin: -6px 0 -8px`)은 뺐다 — 버튼이 되면서 위아래 간격은 `.sa-screen`의 gap 그대로.
+- **테스트 함정:** `stubLms(page, { classes })`는 넘긴 객체를 **그대로** 넣으므로 테스트가 이름을 바꾸면 같은 파일의 다음 테스트까지
+  바뀐다 → 테스트 쪽에서 복사해서 넘김(`tests/admin-affiliation.spec.js`의 `stub()`). 반 이름 정렬(`localeCompare(…, "ko")`)은 **한글이
+  영문보다 앞**("새싹반, 열매반, A1반").
+- **테스트:** `tests/admin-affiliation.spec.js`(11, 운영 Supabase 차단) · 기존 `admin-layout.spec.js` 2곳(머리줄 글자 기대값). 사진
+  `docs/screenshots/affiliation/`.
+
 ## 요일 슬롯 게임 URL (`2026-10-22`, R1)
 
 - **비-Vimeo http(s) 호스트는 기본이 `kind:"page"`(출판사 페이지 iframe)이고, 게임은 `GAME_HOSTS`에 있는

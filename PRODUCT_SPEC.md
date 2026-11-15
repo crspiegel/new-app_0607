@@ -538,7 +538,7 @@ and numbers in the design are examples. Admin face and colors (left menu, `#1f66
   framed publisher page has no player: its seconds on screen are not watching); games = game rows (their
   seconds on screen in the student's page). Times: under an hour `46분`, then `1시간 12분`, nothing `—`,
   under a minute `1분 미만`.
-- **One student (D91-5):** back link (to the list, or to 회원 관리 when opened from there), name · id ·
+- **One student (D91-5):** back button (D92-3; to the list, or to 회원 관리 when opened from there), name · id ·
   its classes (a teacher: its own classes only), period 이번 주 / 지난 주 / 이번 달 / 전체 (+ the list's chosen
   range). Summary of five: last visit · days · watched to the end n / opened m · watched time · games n회 ·
   their time. The log by day (newest first, `11.12 (목) 오늘`): time · kind (접속 / 영상 / 게임) · title (the
@@ -552,6 +552,31 @@ Thu`, a toolbar slot of a two-book level `Book n` — never a stored key) · amo
   shown as text only. Read-only server functions (`student_activity_options` / `_list` / `_detail`, the
   internal `_scope`) decide the caller from the sign-in and answer anything outside its scope with
   nothing; the log table stays closed to the browser.
+
+## Admin Affiliation · Member IDs · Student Back (D92, 2026-11-15)
+
+Screen code only (no server change). The approved design's names are examples.
+
+- **Top bar affiliation (D92-1):** the top admin reads `최고관리자` (unchanged, no box). A branch account
+  reads **[branch name]** `지사` (no branch name: `지사 계정` as before). A teacher reads **[branch name ·
+  class text]** `<name> · 선생님` (no name: `선생님`; no branch name: the class text alone). [ ] = a box
+  (white bold 13px on `rgba(255,255,255,.16)`, 3px corners); on a phone (< 782px) two right-aligned lines
+  instead — the affiliation above (13px bold white), the name and role below (11px `#c3c4c7`); one line
+  when there is no affiliation. A long box text is cut with `…`; the role word is always whole.
+- **Class text:** the active classes the teacher teaches (`lms_managed_class_ids`), by name: one = its
+  name; two or more = `<first> 외 n개` with every name (comma-separated) in the box's `title`; none =
+  `맡은 반 없음`. Read only when a teacher opens the admin screen (the `classes` table + that id list —
+  nothing more when the opened view reads them itself; a branch account and the top admin read nothing
+  more); the branch name comes from the sign-in. Until the answer: the branch name only; a failed read
+  keeps the branch name only (no message). 회원·반·일괄 등록 reloads refresh it from their own read. Log out,
+  a login ending and another login empty it. Names are set as text / `title` only.
+- **회원 관리 (D92-2):** the first column is `아이디 (이름)` — the ID bold, the name in plain weight in
+  brackets; no name → the ID alone. The 이름 column is gone; the other columns, row buttons, search (ID and
+  name), filters and order are unchanged. Only this list changed (the class screen, bulk upload, the edit
+  window and the 학생 활동 list keep theirs).
+- **Student page Back (D92-3):** the back link is a button — white, a 1px `#1f66a8` border, 3px corners,
+  36px high (44px on a phone), bold 14px accent text with a left chevron, the hover of the secondary
+  button. Its two texts (`학생 활동 목록` / `회원 관리`) and where it goes stay as in D91.
 
 ## Data Model Direction
 
@@ -776,3 +801,6 @@ The site should be considered ready only when:
 - '학생 활동' (D91): teachers see only their classes' students, branch accounts their branch's, the top
   admin all; the list / student page / 회원 관리 [활동] follow the D87 address rules; recorded words show
   as text only.
+- Admin top bar (D92): a branch account sees [its branch], a teacher [branch · its active classes]; no
+  earlier account's affiliation after a new login; 회원 관리 reads `아이디 (이름)`; a student page's Back is a
+  button.

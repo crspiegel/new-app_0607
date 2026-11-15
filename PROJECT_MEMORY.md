@@ -17,7 +17,7 @@ History, old backlog, open questions → `docs/PROJECT_MEMORY-archive.md`. Doc m
 
 ## ⏳ In-progress work
 
-Live = **`b7ab283`** (`2026-11-14`: D90; D89 `b3130e5`, below). Older: archive.
+Live = **`376637c`** (`2026-11-15`: D91; D90 `b7ab283`, below). Older: archive.
 
 - **교사자료실 게시판** (briefs `11-03`~`11-07`): live, 게시판 켬, 레벨별 자료실 켜짐. 2차-1 · 2차-2
   (글꼴 `board_font_ko/en`, 로그인 끝남 안내) · 이름 변경 '레벨별 자료실' · D77 나눔스퀘어라운드(굵게 EB) live. NOTES "수정 2차"~.
@@ -26,8 +26,9 @@ Live = **`b7ab283`** (`2026-11-14`: D90; D89 `b3130e5`, below). Older: archive.
   (archive; spec "Admin / Site Addresses", NOTES).
 - **학생 활동 기록 D90** (live `11/14`, 기록만) 학생(role 3)의 로그인·그날 첫 접속·영상/게임 창(재생 초·90% = 끝까지·게임 보인 초)
   → 표 `student_activity`(학생 1명 하루 200줄까지). 운영 SQL `11/14`. NOTES "학생 활동 기록".
-- **학생 활동 보기 D91** (local `11/15`, 미커밋) 관리자 메뉴 '학생 활동'(A안 목록·학생 상세·회원 관리 [활동], `#admin/activity[/<id>]`),
-  읽기 함수 4개(범위 = 서버). 운영 SQL 대기 → 빅웨이브 사진 확인 뒤. NOTES "학생 활동 — 2단계".
+- **학생 활동 보기 D91** (live `11/15`) 관리자 메뉴 '학생 활동'(A안 목록·학생 상세·회원 관리 [활동], `#admin/activity[/<id>]`),
+  읽기 함수 4개(범위 = 서버). 운영 SQL `11/15`(verify 12/12). NOTES "학생 활동 — 2단계".
+- **D92** (local `11/15`, 미커밋) 관리자 머리줄 [지사 · 반], 회원 관리 `아이디 (이름)`, 학생 상세 뒤로 버튼. 화면만. NOTES "관리자 머리줄 소속".
 
 - **TPS requests (10/20 meeting)** — review · plan `docs/superpowers/{specs,plans}/2026-10-22-tps-requests-*.md`.
   Phase 1, 2A, 2B, 3A, **3B live**: "LMS (Phase 3B)"
