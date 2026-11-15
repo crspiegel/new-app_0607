@@ -419,11 +419,12 @@ Its name on every screen (teachers' and admin) is **교사자료실** (no space)
 Every admin view has its own address; the 교사자료실 editor has its own too. The old `#admin` and any
 unknown view become the account's default view (the address rewritten, no new history entry).
 
-| Screen              | Address                                                                                                                       |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Admin views         | `#admin/content` · `#admin/members` · `#admin/classes` · `#admin/branches` · `#admin/bulk` · `#admin/banner` · `#admin/board` |
-| 교사자료실 new post | `#admin/board/new`                                                                                                            |
-| 교사자료실 edit     | `#admin/board/edit/<post id>`                                                                                                 |
+| Screen              | Address                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin views         | `#admin/content` · `#admin/members` · `#admin/classes` · `#admin/branches` · `#admin/bulk` · `#admin/banner` · `#admin/board` · `#admin/activity` |
+| 교사자료실 new post | `#admin/board/new`                                                                                                                                |
+| 교사자료실 edit     | `#admin/board/edit/<post id>`                                                                                                                     |
+| 학생 활동 student   | `#admin/activity/<member id>` (D91)                                                                                                               |
 
 - Default view: the top admin `#admin/content`; branch / teacher accounts `#admin/members`.
 - Entering the admin ([Admin] / [My Branch] / [My Class], an admin login) and choosing another menu
@@ -485,7 +486,7 @@ show that address's screen, never only a new address over the old screen.
 ## Student Activity Log (D90, 2026-11-13 — step 1: record only)
 
 TPS (meeting 2026-11-12) wants teachers and branches to see what their students did. Step 1 only records;
-the views (an admin 'student activity' menu, the member detail) come in step 2 (D91, design first). No
+the views (an admin 'student activity' menu, the member detail) are step 2 (D91, next section). No
 screen changes anything: a student sees, waits for and reads exactly what it did before.
 
 - **Who:** only an LMS **student** (role 3) signed in on the teacher site. Admins, branch accounts, teachers,
@@ -507,6 +508,50 @@ screen changes anything: a student sees, waits for and reads exactly what it did
 - **Safety:** the server decides who from the sign-in (never from the browser), accepts only the site's own
   values, caps every number (played ≤ seconds since the window opened + 10, lengths ≤ 6 h) and keeps the
   larger of two saves; at most 200 rows a student a day. A failing log is silent and never holds a window.
+
+## Student Activity Views (D91, 2026-11-14 — step 2: the admin '학생 활동' menu)
+
+The approved design is A안 (a summary table per student; the B안 weekday calendar is not built). Names
+and numbers in the design are examples. Admin face and colors (left menu, `#1f66a8`, 나눔고딕 / Inter).
+
+- **Menu and addresses (D91-1):** '학생 활동' is the last menu item for the top admin, branch accounts and
+  teachers. `#admin/activity` = the list, `#admin/activity/<member id>` = one student. The D87 rules hold:
+  a menu choice and opening a student each leave a new history entry; Back / Forward / reload show the
+  address's screen; an address the account may not open → its default view; a student the account may
+  not see (another teacher's, another branch's, an unknown or inactive one) → the list, the address
+  rewritten, the note "그 학생의 활동은 볼 수 없어요." (the same words whether or not it exists).
+- **Who sees whom (D91-2), decided by the server:** a teacher → the active students of the classes it
+  teaches (picks one of them); a branch account → the active students of its branch (a class or "전체
+  반" — students with no class only there); the top admin → picks a branch, then a class or "전체 반".
+  Inactive students are left out (no "include inactive" switch). A student or a visitor gets nothing.
+- **The list (D91-3):** periods 이번 주 / 지난 주 / 이번 달 / 기간 선택… (two dates, a year at most); weeks
+  are Mon–Sun and every day is a KST (Asia/Seoul) day; the range shows as `11.09 (월) – 11.15 (일)`.
+  Summary of four: 접속한 학생 n / 전체 m명 · 영상 시청 시간 (반 전체) · 끝까지 본 영상 n / 연 영상 m개 · (the
+  period) 접속 없음 n명 (orange). One row per student: name + login id (+ "접속 없음" when the period has no
+  activity) · last visit (of any time: `오늘 09:12`, `어제 19:40`, `11.11 (화)`, "접속 기록 없음") · days with
+  activity · opened videos · watched to the end (count + bar) · watched time · games · [자세히]. Sort by
+  last visit (default) / watched time / name; "접속 없는 학생만 보기"; name / id search as you type. A
+  narrow box (a phone, a tablet) shows cards instead of the table: three period buttons, the class, the
+  first and the last summary card.
+- **Counting (D91-4), done by the server:** opened videos = video rows (Vimeo, YouTube, publisher page);
+  watched to the end = completed rows; watched time = the played seconds of Vimeo / YouTube rows only (a
+  framed publisher page has no player: its seconds on screen are not watching); games = game rows (their
+  seconds on screen in the student's page). Times: under an hour `46분`, then `1시간 12분`, nothing `—`,
+  under a minute `1분 미만`.
+- **One student (D91-5):** back link (to the list, or to 회원 관리 when opened from there), name · id ·
+  its classes (a teacher: its own classes only), period 이번 주 / 지난 주 / 이번 달 / 전체 (+ the list's chosen
+  range). Summary of five: last visit · days · watched to the end n / opened m · watched time · games n회 ·
+  their time. The log by day (newest first, `11.12 (목) 오늘`): time · kind (접속 / 영상 / 게임) · title (the
+  button's name; a login "로그인", a kept sign-in "접속 (로그인 유지)") + where (`Level 1 · 11월 · Week 2 ·
+Thu`, a toolbar slot of a two-book level `Book n` — never a stored key) · amount (a video `2:58 / 3:05`,
+  a game or a publisher page `창 6분`) · result (✓ 끝까지 봄 / `45%만 봄` / a publisher page "측정 불가").
+  Kind buttons 전체 · 영상 · 게임 · 접속; 200 rows at a time, then [더 불러오기].
+- **회원 관리 [활동] (D91-6):** on the rows of students the account may see (active; a teacher: its classes'
+  students) → that student's page; its back link and Back return to 회원 관리.
+- **Safety (D91-7):** every recorded word — above all the button name the student's browser sent — is
+  shown as text only. Read-only server functions (`student_activity_options` / `_list` / `_detail`, the
+  internal `_scope`) decide the caller from the sign-in and answer anything outside its scope with
+  nothing; the log table stays closed to the browser.
 
 ## Data Model Direction
 
@@ -728,3 +773,6 @@ The site should be considered ready only when:
 - Images are optimized and lazy-loaded where appropriate.
 - A signed-in student's logins, first visits and video / game windows are recorded (D90); nobody else's;
   the record never changes or delays what the student sees.
+- '학생 활동' (D91): teachers see only their classes' students, branch accounts their branch's, the top
+  admin all; the list / student page / 회원 관리 [활동] follow the D87 address rules; recorded words show
+  as text only.

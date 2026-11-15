@@ -1563,9 +1563,11 @@ noreferrer">`(클릭 처리는 계속 `button.bd-att-dl`만). 새 종류의 설�
   짧게 끊음).
 - **⚠ D91(보기 화면)에서 `label`(버튼 이름)은 브라우저가 보낸 글자 그대로 저장된 것 — 화면에는 반드시 `textContent`로만**(보안 검토 M1:
   학생 토큰을 가진 사람이 `<img onerror=…>` 같은 글자를 넣을 수 있음, 관리자 화면에서 실행되면 위험). 재생 초·길이도 브라우저가 알려 준
-  값(서버 상한으로 제한) — 보고서에서는 "학생 기기가 알려 준 값"으로 다룰 것(L3).
+  값(서버 상한으로 제한) — 보고서에서는 "학생 기기가 알려 준 값"으로 다룰 것(L3). → **처리(D91, 11/14):** `student-activity-admin.js`는
+  모든 요소를 createElement + textContent로 만든다(innerHTML 0, 테스트가 `<img onerror>`·`<b>` 글자를 넣어 글자 그대로·요소 0·실행 0 확인).
 - **⚠ D91: 출판사 영상 페이지 줄(`video_kind = 'page'`)은 "열었음 + 창이 보인 초"만 있고 `completed`는 빈칸 — 화면에는 "측정 불가"로
-  표시**(빅웨이브 결정 11/13: 기록은 그대로 둠). 하루 상한은 200줄(같은 날 2,000 → 200으로 낮춤).
+  표시**(빅웨이브 결정 11/13: 기록은 그대로 둠). 하루 상한은 200줄(같은 날 2,000 → 200으로 낮춤). → **처리(D91, 11/14):** 상세의 그 줄 =
+  `창 n분` + "측정 불가", 시청 시간 합계에서 빠짐(서버 계산).
 - **값 검사:** 레벨 4·월 10·교재 1/2·칸 키 `^[A-Za-z0-9-]{1,20}$`·영상 종류 3(`vimeo`·`youtube`·`page`) 밖이면 줄 안 만듦. 저장은 자기
   영상·게임 줄만, 음수·빈 값 무시, 큰 값 유지(`greatest`), 재생 초·화면 초 ≤ (지금 − 시작) + 10초, 길이·위치 ≤ 6시간, 화면 초 ≤ 2시간.
   `completed` = 생성 열(재생 × 10 ≥ 길이 × 9, 길이 모르면 NULL) — 기준이 바뀌면 열만 다시 만들면 전부 다시 계산된다.
@@ -1585,6 +1587,46 @@ noreferrer">`(클릭 처리는 계속 `button.bd-att-dl`만). 새 종류의 설�
   테스트는 기록 요청을 그 자리에서 답하게 함(운영에 안 나가게). 읽기 전용 점검 `supabase/lms/verify-student-activity.sql`(16행).
 - **⚠ 작업 트리 백업을 PowerShell `git diff … | Out-File -Encoding ascii`로 만들면 한글·`—` 같은 글자가 `?`로 바뀌고 줄 끝이 CRLF가 되어
   `git apply`가 실패한다(11/13 한 번 — 같은 편집을 다시 해서 복구).** 패치는 `git diff --output=<파일>`로 만들 것.
+
+## 학생 활동 — 2단계 보기 화면 (`2026-11-14`, PM 지시서 D91)
+
+- **화면:** 관리자 왼쪽 메뉴 맨 아래 '학생 활동'(최고관리자·지사·선생님 모두, `ADMIN_VIEWS`) — 시안 A안. `#admin/activity` = 목록,
+  `#admin/activity/<member_id>`(UUID만) = 학생 상세. 새 classic script `student-activity-admin.js`(맨 마지막, 이름 앞 `sa`). 스펙
+  "Student Activity Views".
+- **서버(`migration.sql` "Student activity views" 블록, 표 구조 변경 0):** 읽기 함수 `student_activity_scope()`(내부) ·
+  `_options()` · `_list(from, to, branch, class)` · `_detail(member, from, to, kind, before_at, before_id, limit)` — 모두 SECURITY
+  DEFINER·STABLE. 범위 = `lms_caller()`: 선생님 = `lms_managed_class_ids()` 반의 학생, 지사 = 자기 지사, 최고관리자 = 전체, **사용 중
+  (`active`) 학생만**. 범위 밖 반 = 0줄(`lms_can_manage_class`), 범위 밖·없는 학생 상세 = NULL(존재 여부를 오류로 안 알림). 기간 = 한국
+  시간 날짜(양 끝 포함, 최대 367일). 지금 권한 규칙 그대로라 **비활성 반도 담당 선생님에게 계속 보인다**(보안 검토 참고 1 — 다른 관리 함수와
+  같음, 반 선택에 "비활성" 표시).
+- **계산(서버):** 연 영상 = video 줄 · 끝까지 = `completed` · 시청 시간 = vimeo·youtube의 `played_sec` 합(page 제외) · 게임 = game 줄
+  (+ `visible_sec` 합) · 접속일 = 기간 안 줄이 있는 한국 날짜 수 · 마지막 접속 = 기간과 무관한 login/visit 최신. 목록은 **학생마다
+  LATERAL로 센다** — 색인 `(member_id, started_at)`을 타서 일이 "그 계정의 학생 수"만큼(보안 검토 낮음 2: 처음 모양은 기간 전체 기록을
+  훑을 수 있었음, 실행 계획 확인).
+- **주소·기록(D87 규칙):** 메뉴·상세 열기 = 새 기록. 상세 기록에 `history.state = { craActivityFrom: "list" | "members" }`를 넣어 뒤로
+  링크가 그 화면으로(`history.back()`) 가고 문구도 "학생 활동 목록"/"회원 관리" — 새로고침 뒤에도 남는다. 주소로 바로 연 상세의 뒤로 링크 =
+  목록을 새 기록으로. 서버가 NULL이면 주소를 `#admin/activity`로 바꿔 쓰고 "그 학생의 활동은 볼 수 없어요."(없는 학생과 같은 문구).
+  `adminFollowRoute`가 `craActivity.want(id)` → `setAdminView`(opener가 그 학생) / 이미 열린 화면이면 `craActivity.open()`.
+- **⚠ 불러올 때 관리자 주소 처리가 뒤쪽 classic script보다 먼저 끝날 수 있다(D91에서 찾음):** 파서가 다음 스크립트를 받는 동안에도 앞
+  스크립트(app.js)의 비동기 흐름(로그인 확인 → hydrate → `adminFollowRoute`)은 돈다. 다시 불러오기(스크립트 재확인 요청)에서 맨 끝
+  `student-activity-admin.js`가 실행되기 전에 화면이 열려 opener가 안 불렸다(빈 목록·상세 주소 그대로). → 그 스크립트 끝에서 "이미 학생
+  활동 화면이면 주소대로 보여 주기". **새 관리자 화면 스크립트를 뒤에 붙일 때 같은 처리를 할 것.** 회원 관리 [활동]도 `craActivity`
+  존재에 기대지 않게(누를 때만 확인).
+- **로그아웃·[로그인 화면으로] = `craActivity.reset()`**(보안 검토 낮음 1): 같은 탭에 다음 계정이 들어와 학생 활동을 열 때 앞 계정의
+  학생·숫자·반 선택이 (선택지 답이 오기 전까지) 보이던 것을 막음. 목록 캐시 열쇠는 토큰 대신 계정 번호(`sa.account`, 로그아웃마다 +1).
+- **회원 관리 [활동]:** 사용 중 학생 줄에만(선생님 = 자기 반 학생 — `class_ids`가 있는 학생). 줄 동작은 누르는 영역 44px 규칙(P4 테스트)
+  → 버튼(44px, 테두리 없음) 안에 시안 모양(30px 테두리 칸 `.lms-member-activity-face`).
+- **목록 ↔ 카드:** 목록 상자 폭 760px 미만이면 카드(컨테이너 쿼리, D85와 같은 방식 — 표·카드 둘 다 그리고 CSS가 고름). 휴대폰(782px 미만)은
+  기간 버튼 3개(기간 선택… 숨김)·요약 2칸·상세 요약 5칸 중 '게임'은 한 줄 전체.
+- **테스트 함정:** ① **2026-11-13은 금요일**(시안 날짜는 예시) — 테스트 "오늘" = 목요일 11-12, 이번 주 = 11-09(월)~11-15(일). 요일은 계산해서
+  쓸 것. ② PGlite 세션 시간대는 이 PC(KST), Supabase는 UTC → SQL 테스트는 `set time zone 'UTC'` + 시각은 순간(Date)으로 비교. ③
+  `tests/lms-admin-stub.mjs`의 기존 회원 id(`m-s1` 등)는 UUID가 아니라 상세 주소가 안 열림 → 활동 테스트는 UUID 회원을 더함
+  (`tests/student-activity-fixtures.mjs`, 사진 도구와 공유). ④ 요청 인자 확인은 누른 직후가 아니라 `expect.poll`(글자가 먼저 바뀌고 요청은
+  그 뒤). ⑤ 운영 precheck에서 `'public.x'::regclass`는 그 갈래를 안 타도 **계획 단계에서** 풀려 표가 없으면 오류 → `to_regclass` + 개수는
+  동적 실행(`::regprocedure`와 같은 함정).
+- **테스트:** `tests/student-activity-view-sql.spec.js`(PGlite 3: 점검 2개·어긋남, 계정별 범위, 계산·한국 시간 경계) ·
+  `tests/student-activity-view.spec.js`(화면 10, 운영 Supabase 차단) · 읽기 전용 점검 `supabase/lms/verify-student-activity-view.sql`(12행) ·
+  D90 점검 13번 허용 목록에 4개 추가. 사진 `docs/screenshots/activity/`.
 
 ## 요일 슬롯 게임 URL (`2026-10-22`, R1)
 
