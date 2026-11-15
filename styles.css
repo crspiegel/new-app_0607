@@ -9638,3 +9638,665 @@ legend.rb-ed-panel-title + * {
     width: 110px;
   }
 }
+
+/* ==== 학생 활동 (D91, 2026-11-14 — student-activity-admin.js) ==============
+   The approved A안: period buttons + range · branch / class · search, a
+   summary of four (the last one orange), one table row per student — a card
+   list when the list box is narrower than the table (container query, as
+   the D85 board list). A student's page: back link, name, period, a summary
+   of five, the day-by-day log with kind buttons and 더 불러오기. Admin face
+   and colors (#1f66a8, 나눔고딕 / Inter). */
+.sa-admin [hidden] {
+  display: none !important;
+}
+.sa-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.sa-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sa-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.sa-lead {
+  margin-top: -6px;
+}
+.sa-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.sa-range {
+  color: var(--adm-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sa-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.sa-custom-note {
+  color: #8a4b00;
+  font-weight: 700;
+  font-size: 13px;
+}
+/* summary cards: four on the list, five on a student's page */
+.sa-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.sa-summary-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.sa-card4 {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--adm-line);
+  border-radius: 4px;
+  background: var(--adm-box);
+}
+.sa-card-label {
+  color: var(--adm-muted);
+  font-weight: 700;
+  font-size: 12px;
+}
+.sa-card-value {
+  margin-top: 6px;
+  color: var(--adm-text);
+  font-weight: 800;
+  font-size: 24px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.sa-summary-5 .sa-card-value {
+  font-size: 18px;
+}
+.sa-card-unit {
+  color: var(--adm-muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+.sa-summary-5 .sa-card-unit {
+  font-size: 13px;
+}
+.sa-card-warn {
+  border-color: #f0c78f;
+  background: #fff8ef;
+}
+.sa-card-warn .sa-card-label,
+.sa-card-warn .sa-card-value {
+  color: #8a4b00;
+}
+/* the list box */
+.sa-list-box {
+  min-width: 0;
+  border: 1px solid var(--adm-line);
+  border-radius: 4px;
+  background: var(--adm-box);
+}
+.sa-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 20px;
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.sa-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.sa-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--adm-accent);
+}
+.sa-sort select {
+  height: 32px;
+  font-size: 13px;
+}
+.sa-list {
+  container-type: inline-size;
+}
+.sa-empty {
+  margin: 0;
+  padding: 36px 20px;
+  border-top: 1px solid var(--adm-line);
+  color: var(--adm-muted);
+  text-align: center;
+}
+.sa-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
+}
+.sa-table th {
+  height: 38px;
+  padding: 0 10px;
+  border-top: 1px solid var(--adm-line);
+  border-bottom: 1px solid var(--adm-line);
+  background: #f6f7f7;
+  color: var(--adm-muted);
+  font-weight: 700;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.sa-table td {
+  height: 46px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #ececec;
+  color: var(--adm-text);
+  text-align: right;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.sa-table tr > :first-child {
+  padding-left: 20px;
+}
+.sa-table tr > :last-child {
+  padding-right: 20px;
+}
+.sa-table .sa-col-name,
+.sa-table .sa-col-seen {
+  text-align: left;
+}
+.sa-table th.sa-col-seen {
+  width: 120px;
+}
+.sa-table th.sa-col-num {
+  width: 76px;
+}
+.sa-table th.sa-col-done,
+.sa-table th.sa-col-time {
+  width: 110px;
+}
+.sa-table th.sa-col-more {
+  width: 106px;
+}
+.sa-table td.sa-col-time {
+  font-weight: 700;
+}
+.sa-table tr.is-idle td.sa-col-seen {
+  color: #8a4b00;
+}
+@media (hover: hover) {
+  .sa-table tbody tr:hover {
+    background: #f6f9fc;
+  }
+}
+.sa-student {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sa-student-name {
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sa-student-id {
+  flex: none;
+  color: #646970;
+  font-size: 12px;
+}
+.sa-idle-chip {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: #fff1de;
+  color: #8a4b00;
+  font-weight: 700;
+  font-size: 12px;
+}
+.sa-done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.sa-bar {
+  display: inline-block;
+  width: 40px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #e6e7e8;
+}
+.sa-bar-fill {
+  display: block;
+  height: 6px;
+  background: var(--adm-accent);
+}
+.sa-more-btn {
+  min-height: 30px;
+  padding: 0 12px;
+}
+/* the card list (a box too narrow for the table) */
+.sa-cards {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border-top: 1px solid var(--adm-line);
+  list-style: none;
+}
+.sa-card-btn {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--adm-line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--adm-text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.sa-card.is-idle .sa-card-btn {
+  border-color: #f0c78f;
+}
+.sa-card-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sa-card-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sa-card-seen {
+  flex: none;
+  color: var(--adm-muted);
+  font-size: 12px;
+}
+.sa-card.is-idle .sa-card-seen {
+  color: #8a4b00;
+}
+.sa-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  color: var(--adm-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sa-card-stats b {
+  color: var(--adm-text);
+}
+@container (max-width: 759.98px) {
+  .sa-table {
+    display: none;
+  }
+  .sa-cards {
+    display: flex;
+  }
+}
+@supports not (container-type: inline-size) {
+  .sa-list {
+    overflow-x: auto;
+  }
+  .sa-table {
+    min-width: 760px;
+  }
+}
+/* a student's page */
+.sa-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 32px;
+  margin: -6px 0 -8px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: none;
+  color: var(--adm-accent);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sa-back:hover {
+  color: var(--adm-accent-dark);
+  text-decoration: underline;
+}
+.sa-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.sa-name {
+  margin: 0;
+  color: var(--adm-text);
+  font-weight: 800;
+  font-size: 20px;
+}
+.sa-sub {
+  color: var(--adm-muted);
+  font-size: 13px;
+}
+.sa-detail-period {
+  margin-left: auto;
+}
+.sa-detail-period select {
+  min-width: 200px;
+}
+.sa-log {
+  min-width: 0;
+  border: 1px solid var(--adm-line);
+  border-radius: 4px;
+  background: var(--adm-box);
+}
+.sa-log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--adm-line);
+}
+.sa-log-heading {
+  margin: 0;
+  color: var(--adm-text);
+  font-weight: 800;
+  font-size: 15px;
+}
+.sa-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sa-kind {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #c3c4c7;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--adm-text);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sa-kind:hover {
+  background: var(--adm-accent-soft);
+}
+.sa-kind[aria-pressed="true"] {
+  border-color: var(--adm-text);
+  background: var(--adm-text);
+  color: #fff;
+}
+.sa-days {
+  padding: 4px 20px 12px;
+}
+.sa-days .sa-empty {
+  border-top: 0;
+}
+.sa-day-head {
+  margin: 12px 0 6px;
+  color: var(--adm-muted);
+  font-weight: 800;
+  font-size: 13px;
+}
+.sa-log-row {
+  display: grid;
+  grid-template-columns: 56px 64px minmax(0, 1fr) 150px 120px;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  border-bottom: 1px solid #f0f0f1;
+}
+.sa-log-time,
+.sa-log-amount {
+  color: var(--adm-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sa-log-amount {
+  text-align: right;
+}
+.sa-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+}
+.sa-tag-login {
+  background: #eef0f2;
+  color: #3c434a;
+}
+.sa-tag-video {
+  background: #e3effb;
+  color: #1f5f99;
+}
+.sa-tag-game {
+  background: #fde9d6;
+  color: #934407;
+}
+.sa-log-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sa-log-where {
+  margin-left: 6px;
+  color: #646970;
+  font-size: 12px;
+}
+.sa-log-result {
+  display: flex;
+  justify-content: flex-end;
+  font-weight: 700;
+  font-size: 13px;
+}
+.sa-res-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--adm-accent);
+}
+.sa-check-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sa-res-part {
+  color: #b26200;
+}
+.sa-res-na {
+  color: #646970;
+}
+.sa-more {
+  margin: 0 20px 14px;
+}
+/* 회원 관리: the student row's [활동] (D91-6) — a 44 px press area (as the
+   row's text buttons) around the design's bordered face, lined up with the
+   ID above */
+.adm-row-actions .lms-member-activity {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--adm-accent);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.lms-member-activity-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--adm-accent);
+  border-radius: 3px;
+  background: var(--adm-accent-soft);
+}
+.adm-row-actions .lms-member-activity:hover .lms-member-activity-face {
+  border-color: var(--adm-accent-dark);
+  color: var(--adm-accent-dark);
+}
+.lms-member-activity-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-width: 781.98px) {
+  .sa-filters {
+    gap: 10px;
+  }
+  .sa-periods {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .sa-periods .rb-seg-btn {
+    height: 44px;
+    font-size: 14px;
+  }
+  .sa-periods .rb-seg-btn:nth-child(3) {
+    border-radius: 0 4px 4px 0;
+  }
+  .sa-period-custom {
+    display: none;
+  }
+  .sa-filters .admin-select,
+  .sa-search {
+    width: 100%;
+    margin-left: 0;
+  }
+  .sa-filters .admin-select select {
+    flex: 1 1 auto;
+    height: 44px;
+  }
+  .sa-search .rb-search-input {
+    width: 100%;
+    height: 44px;
+  }
+  .sa-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sa-summary:not(.sa-summary-5) .sa-card-wide {
+    display: none;
+  }
+  .sa-card4 {
+    padding: 10px 12px;
+  }
+  .sa-card-value {
+    margin-top: 4px;
+    font-size: 20px;
+  }
+  .sa-summary-5 .sa-card-value {
+    font-size: 16px;
+  }
+  .sa-summary-5 .sa-card4:last-child {
+    grid-column: 1 / -1; /* 게임: the fifth card, a whole row */
+  }
+  .sa-list-head {
+    padding: 8px 12px;
+  }
+  .sa-back {
+    min-height: 44px;
+  }
+  .sa-detail-period {
+    width: 100%;
+    margin-left: 0;
+  }
+  .sa-detail-period select {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+  }
+  .sa-log-head {
+    padding: 12px;
+  }
+  .sa-kind {
+    height: 40px;
+    padding: 0 14px;
+  }
+  .sa-days {
+    padding: 4px 12px 12px;
+  }
+  .sa-log-row {
+    grid-template-columns: 44px 48px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "time tag title title"
+      ". . amount result";
+    gap: 2px 8px;
+    padding: 8px 0;
+  }
+  .sa-log-time {
+    grid-area: time;
+  }
+  .sa-log-tag {
+    grid-area: tag;
+  }
+  .sa-log-title {
+    grid-area: title;
+    white-space: normal;
+  }
+  .sa-log-where {
+    display: block;
+    margin-left: 0;
+  }
+  .sa-log-amount {
+    grid-area: amount;
+    text-align: left;
+  }
+  .sa-log-result {
+    grid-area: result;
+  }
+  .sa-more {
+    width: calc(100% - 24px);
+    min-height: 44px;
+    margin: 0 12px 12px;
+  }
+}

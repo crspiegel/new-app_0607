@@ -292,6 +292,35 @@ export default [
       "no-undef": "error",
     },
   },
+  // student-activity-admin.js: classic script after lms-bulk.js (same shared
+  // scope) — the admin '학생 활동' view (D91); reads the level / month
+  // helpers of video-source.js and the admin routing of app.js.
+  {
+    files: ["student-activity-admin.js"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "script",
+      globals: {
+        document: "readonly",
+        window: "readonly",
+        Intl: "readonly",
+        sb: "readonly",
+        adminRole: "readonly",
+        adminViewsAllowed: "readonly",
+        adminViewOpeners: "readonly",
+        adminAddress: "readonly",
+        adminRouteOf: "readonly",
+        adminCurrentView: "readonly",
+        setAdminView: "readonly",
+        levelInfo: "readonly",
+        monthNumber: "readonly",
+      },
+    },
+    rules: {
+      "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      "no-undef": "error",
+    },
+  },
   {
     files: ["app.js", "scripts/**/*.mjs", "tests/**/*.js"],
     languageOptions: {

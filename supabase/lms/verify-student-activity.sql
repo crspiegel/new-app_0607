@@ -113,6 +113,8 @@ rows_ (no, area, check_name, expected, actual) as (
                                    where p.oid = to_regprocedure(l.fn) and p.prosrc ~ l.re)
                      then 'yes' else 'no' end, ' ' order by l.fn)
           from logged l)),
+  -- (D91, 2026-11-14: + the four read-only view functions — their own
+  -- checks are in verify-student-activity-view.sql)
   (13, 'rpc', 'no other public function touches the log', 'none',
        coalesce((select string_agg(p.oid::regprocedure::text, ', '
                                    order by p.oid::regprocedure::text)
@@ -127,7 +129,11 @@ rows_ (no, area, check_name, expected, actual) as (
                                    'public.student_activity_note(uuid, text)',
                                    'public.student_activity_room(uuid)',
                                    'public.lms_login(text, text, uuid)',
-                                   'public.lms_session()']) x
+                                   'public.lms_session()',
+                                   'public.student_activity_scope()',
+                                   'public.student_activity_options()',
+                                   'public.student_activity_list(date, date, uuid, uuid)',
+                                   'public.student_activity_detail(uuid, date, date, text, timestamp with time zone, bigint, integer)']) x
                            where to_regprocedure(x) is not null)), 'none')),
   (14, 'table', 'no view reads the log', 'none',
        coalesce((select string_agg(distinct rw.ev_class::regclass::text, ', ')

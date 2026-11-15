@@ -2013,7 +2013,9 @@ const levels = LEVELS.map((item) => item.key);
 // top admin (Auth JWT) → everything; an LMS branch account (role 1) or
 // teacher (2) → members and classes of its own scope (every lms_* RPC checks
 // the caller again on the server) and the bulk upload (3.4, lms-bulk.js).
-// Students (3) and visitors → none.
+// '학생 활동' (D91-1) for all three, last in each menu (the server decides
+// whose activity — student-activity-admin.js). Students (3) and visitors →
+// none.
 const ADMIN_VIEWS = {
   admin: [
     "content",
@@ -2023,9 +2025,10 @@ const ADMIN_VIEWS = {
     "bulk",
     "banner",
     "board",
+    "activity",
   ],
-  branch: ["members", "classes", "bulk"],
-  teacher: ["members", "classes", "bulk"],
+  branch: ["members", "classes", "bulk", "activity"],
+  teacher: ["members", "classes", "bulk", "activity"],
 };
 const ADMIN_BUTTON_LABELS = {
   admin: "Admin",
@@ -2617,6 +2620,8 @@ async function logOut() {
   clearLmsSession();
   updateAdminUI();
   closeAdminWindows(); // one may be open — the keyboard reaches Log out (D89)
+  // D91: nothing of this account's 학생 활동 stays for the next one
+  if (window.craActivity) window.craActivity.reset();
   setHash("home");
   showScreen("home");
 }
@@ -2653,6 +2658,7 @@ if (loginEndedGo) {
     if (screen) screen.inert = false;
     if (window.craBoardAdmin) window.craBoardAdmin.drop();
     closeAdminWindows(); // left open under this window (D89)
+    if (window.craActivity) window.craActivity.reset(); // D91, as Log out
     isAdmin = false;
     clearLmsSession();
     updateAdminUI();
@@ -2695,7 +2701,8 @@ function populateAdminSelectors() {
 
 /* ---- Admin addresses (D87, 2026-11-09) ----------------------------------
    One address per admin view — #admin/<view> (the adminViewTitles keys) —
-   and for the 교사자료실 editor #admin/board/new and #admin/board/edit/<id>.
+   and for the 교사자료실 editor #admin/board/new and #admin/board/edit/<id>,
+   for one student's activity #admin/activity/<member_id> (D91).
    Entering the admin ([Admin] / [My Branch] / [My Class], or an admin
    login) and choosing another menu each leave a history entry
    (pushState: no hashchange, so this page does not react to its own moves).
@@ -2714,7 +2721,8 @@ function adminDefaultView() {
   return adminRole() === "admin" ? "content" : "members";
 }
 
-// "#admin/board/edit/<id>" → { view: "board", editor: "<id>" }; "#admin" →
+// "#admin/board/edit/<id>" → { view: "board", editor: "<id>" };
+// "#admin/activity/<id>" → { view: "activity", student: "<id>" }; "#admin" →
 // { view: null, editor: null }; not an admin address → null.
 function adminRouteOf(hash) {
   const match = /^#admin(?:\/(.*))?$/.exec(hash || "");
@@ -2724,6 +2732,7 @@ function adminRouteOf(hash) {
     ? parts[0]
     : null;
   let editor = null;
+  let student = null;
   if (view === "board" && parts.length === 2 && parts[1] === "new") {
     editor = "new";
   } else if (
@@ -2733,11 +2742,18 @@ function adminRouteOf(hash) {
     ADMIN_POST_ID_RE.test(parts[2])
   ) {
     editor = parts[2].toLowerCase();
+  } else if (
+    view === "activity" &&
+    parts.length === 2 &&
+    ADMIN_POST_ID_RE.test(parts[1])
+  ) {
+    student = parts[1].toLowerCase();
   }
-  return { view, editor };
+  return { view, editor, student };
 }
 
-function adminHash(view, editor = null) {
+function adminHash(view, editor = null, student = null) {
+  if (student) return `#admin/${view}/${student}`;
   if (editor === "new") return `#admin/${view}/new`;
   if (editor) return `#admin/${view}/edit/${editor}`;
   return `#admin/${view}`;
@@ -2793,13 +2809,15 @@ function adminFollowRoute({ reopen = false } = {}) {
   const route = adminRouteOf(window.location.hash) || {
     view: null,
     editor: null,
+    student: null,
   };
-  let { view, editor } = route;
+  let { view, editor, student } = route;
   if (!view || !adminViewsAllowed().includes(view)) {
     view = adminDefaultView();
     editor = null;
+    student = null;
   }
-  const target = adminHash(view, editor);
+  const target = adminHash(view, editor, student);
   if (window.location.hash !== target) {
     window.history.replaceState(null, "", adminAddress(target));
   }
@@ -2812,7 +2830,12 @@ function adminFollowRoute({ reopen = false } = {}) {
       refreshSignupUI();
     }
   }
+  // 학생 활동 (D91): the list or one student — said before the view opens
+  // (its opener shows it), or shown now when the view is already up
+  const activity = view === "activity" ? window.craActivity : null;
+  if (activity) activity.want(student);
   if (opening || adminCurrentView !== view) setAdminView(view);
+  else if (activity) activity.open();
   if (opening) showScreen("admin");
   if (view === "board" && window.craBoardAdmin) {
     window.craBoardAdmin.follow(editor);
@@ -2857,6 +2880,7 @@ const adminViews = {
   bulk: document.querySelector("#adminViewBulk"),
   banner: document.querySelector("#adminViewBanner"),
   board: document.querySelector("#adminViewBoard"),
+  activity: document.querySelector("#adminViewActivity"),
 };
 const adminViewTitles = {
   content: "콘텐츠 관리",
@@ -2866,6 +2890,7 @@ const adminViewTitles = {
   bulk: "일괄 등록",
   banner: "배너 관리",
   board: "교사자료실",
+  activity: "학생 활동",
 };
 const adminViewOpeners = {};
 // List screens: the title row's 새로 추가 opens / closes this box.

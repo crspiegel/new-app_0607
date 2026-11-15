@@ -78,7 +78,7 @@ test("bulk: menu for staff; the spreadsheet library loads only on this view", as
   const menus = await page
     .locator(".admin-menu-btn:visible")
     .evaluateAll((els) => els.map((el) => el.dataset.adminView));
-  expect(menus).toEqual(["members", "classes", "bulk"]);
+  expect(menus).toEqual(["members", "classes", "bulk", "activity"]); // + D91
   // home, 회원, 반: no request for the library
   await page.locator('.admin-menu-btn[data-admin-view="classes"]').click();
   await expect(page.locator("#adminViewClasses")).toBeVisible();

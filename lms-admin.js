@@ -343,6 +343,47 @@ function canManageMember(m) {
   return m.role === 3 && (m.class_ids || []).length > 0;
 }
 
+// D91-6: may the caller see this member's activity (학생 활동)? Active
+// students of its scope — all for the top admin and a branch account, the
+// students of its own classes for a teacher (class_ids lists only those).
+// The server checks again (student_activity_detail answers NULL otherwise).
+function canSeeActivity(m) {
+  if (m.role !== 3 || !m.active) return false;
+  const role = adminRole();
+  if (role === "admin" || role === "branch") return true;
+  return (m.class_ids || []).length > 0;
+}
+
+// The row's [활동] button (D91-6): that student's page, Back = 회원 관리.
+function activityButton(m) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "lms-member-activity";
+  button.setAttribute(
+    "aria-label",
+    `${m.display_name || m.login_id} 활동 보기`,
+  );
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "lms-member-activity-icon");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  ["M3 3v18h18", "m7 15 4-4 3 3 5-6"].forEach((d) => {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  });
+  // the bordered face (the design's) inside a 44 px press area
+  const face = document.createElement("span");
+  face.className = "lms-member-activity-face";
+  face.append(svg, "활동");
+  button.append(face);
+  button.addEventListener("click", () => {
+    if (window.craActivity) window.craActivity.openFrom(m.member_id, "members");
+  });
+  return button;
+}
+
 function memberClassText(m) {
   if (m.role === 2) {
     const taught = lmsAdmin.classes
@@ -390,8 +431,9 @@ function filteredMembers() {
 }
 
 // The member table: 아이디 · 이름 · 역할 · (지사, top admin) · 반 · 상태.
-// Row actions under the ID: 수정 · 잠금 해제 (locked) · 비활성화/활성화 ·
-// 삭제 (top admin, two clicks) — only on members the caller may manage.
+// Row actions under the ID: [활동] (a student the caller may see, D91-6) ·
+// 수정 · 잠금 해제 (locked) · 비활성화/활성화 · 삭제 (top admin, two clicks)
+// — only on members the caller may manage.
 function renderMemberList() {
   if (!lmsMemberList) return;
   const isTop = adminRole() === "admin";
@@ -406,6 +448,7 @@ function renderMemberList() {
     if (!m.active) row.classList.add("is-inactive");
 
     const actions = [];
+    if (canSeeActivity(m)) actions.push(activityButton(m));
     if (canManageMember(m)) {
       actions.push(
         makeButton("adm-link lms-member-edit", "수정", () =>

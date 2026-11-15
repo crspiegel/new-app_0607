@@ -1041,6 +1041,17 @@
                 </svg>
                 <span>교사자료실</span>
               </button>
+              <button
+                type="button"
+                class="admin-menu-btn"
+                data-admin-view="activity"
+              >
+                <svg class="adm-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 3v18h18"></path>
+                  <path d="m7 15 4-4 3 3 5-6"></path>
+                </svg>
+                <span>학생 활동</span>
+              </button>
             </nav>
             <div class="adm-backdrop" id="adminBackdrop" hidden></div>
 
@@ -2058,6 +2069,193 @@
                   </button>
                 </div>
               </div>
+
+              <!-- 학생 활동 (D91, student-activity-admin.js): what the
+                   students of the caller's scope (a teacher: its classes · a
+                   branch account: its branch · the top admin: a branch) did on
+                   the site while signed in. #admin/activity = the list,
+                   #admin/activity/<member_id> = one student. The server
+                   decides the scope (student_activity_* RPCs); every recorded
+                   word is put in as text. -->
+              <div class="admin-view sa-admin" id="adminViewActivity" hidden>
+                <p
+                  class="admin-status adm-notice"
+                  id="saStatus"
+                  aria-live="polite"
+                ></p>
+                <div class="sa-screen" id="saList">
+                  <p class="admin-hint sa-lead">
+                    학생 계정으로 로그인해서 본 기록만 보여요 (QR 페이지 제외)
+                  </p>
+                  <div class="sa-filters">
+                    <div
+                      class="rb-seg sa-periods"
+                      role="group"
+                      aria-label="기간"
+                    >
+                      <button
+                        type="button"
+                        class="rb-seg-btn"
+                        data-sa-period="week"
+                        aria-pressed="true"
+                      >
+                        이번 주
+                      </button>
+                      <button
+                        type="button"
+                        class="rb-seg-btn"
+                        data-sa-period="last"
+                        aria-pressed="false"
+                      >
+                        지난 주
+                      </button>
+                      <button
+                        type="button"
+                        class="rb-seg-btn"
+                        data-sa-period="month"
+                        aria-pressed="false"
+                      >
+                        이번 달
+                      </button>
+                      <button
+                        type="button"
+                        class="rb-seg-btn sa-period-custom"
+                        data-sa-period="custom"
+                        aria-pressed="false"
+                      >
+                        기간 선택…
+                      </button>
+                    </div>
+                    <span class="sa-range" id="saRange"></span>
+                    <label class="admin-select" id="saBranchRow" hidden>
+                      <span>지사</span>
+                      <select id="saBranch"></select>
+                    </label>
+                    <label class="admin-select" id="saClassRow">
+                      <span>반</span>
+                      <select id="saClass"></select>
+                    </label>
+                    <label class="rb-search sa-search">
+                      <span class="sa-sr">학생 검색</span>
+                      <svg
+                        class="rb-search-icon"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-3.5-3.5"></path>
+                      </svg>
+                      <input
+                        class="admin-member-input rb-search-input"
+                        type="search"
+                        id="saSearch"
+                        autocomplete="off"
+                        placeholder="이름·아이디 검색"
+                      />
+                    </label>
+                  </div>
+                  <div class="sa-custom" id="saCustom" hidden>
+                    <label class="admin-select">
+                      <span>시작</span>
+                      <input
+                        class="admin-member-input"
+                        type="date"
+                        id="saFrom"
+                      />
+                    </label>
+                    <label class="admin-select">
+                      <span>끝</span>
+                      <input class="admin-member-input" type="date" id="saTo" />
+                    </label>
+                    <span
+                      class="sa-custom-note"
+                      id="saCustomNote"
+                      aria-live="polite"
+                    ></span>
+                  </div>
+                  <section class="sa-summary" aria-label="요약">
+                    <div class="sa-card4">
+                      <div class="sa-card-label">접속한 학생</div>
+                      <div class="sa-card-value" id="saSumVisited"></div>
+                    </div>
+                    <div class="sa-card4 sa-card-wide">
+                      <div class="sa-card-label">영상 시청 시간 (반 전체)</div>
+                      <div class="sa-card-value" id="saSumTime"></div>
+                    </div>
+                    <div class="sa-card4 sa-card-wide">
+                      <div class="sa-card-label">끝까지 본 영상</div>
+                      <div class="sa-card-value" id="saSumDone"></div>
+                    </div>
+                    <div class="sa-card4 sa-card-warn">
+                      <div class="sa-card-label" id="saSumIdleLabel">
+                        이번 주 접속 없음
+                      </div>
+                      <div class="sa-card-value" id="saSumIdle"></div>
+                    </div>
+                  </section>
+                  <section class="sa-list-box" aria-label="학생 목록">
+                    <div class="sa-list-head">
+                      <label class="sa-check">
+                        <input type="checkbox" id="saIdleOnly" />
+                        <span>접속 없는 학생만 보기</span>
+                      </label>
+                      <label class="admin-select sa-sort">
+                        <span>정렬</span>
+                        <select id="saSort">
+                          <option value="last">마지막 접속순</option>
+                          <option value="time">시청 시간순</option>
+                          <option value="name">이름순</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div class="sa-list" id="saListBody"></div>
+                  </section>
+                </div>
+
+                <div class="sa-screen" id="saDetail" hidden>
+                  <button type="button" class="sa-back" id="saBack">
+                    <svg class="sa-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m15 18-6-6 6-6"></path>
+                    </svg>
+                    <span id="saBackText">학생 활동 목록</span>
+                  </button>
+                  <div class="sa-who">
+                    <h2 class="sa-name" id="saName"></h2>
+                    <span class="sa-sub" id="saSub"></span>
+                    <label class="admin-select sa-detail-period">
+                      <span>기간</span>
+                      <select id="saDetailPeriod"></select>
+                    </label>
+                  </div>
+                  <section
+                    class="sa-summary sa-summary-5"
+                    aria-label="요약"
+                    id="saDetailSummary"
+                  ></section>
+                  <section class="sa-log" aria-labelledby="saLogTitle">
+                    <div class="sa-log-head">
+                      <h3 class="sa-log-heading" id="saLogTitle">
+                        날짜별 기록
+                      </h3>
+                      <div
+                        class="sa-kinds"
+                        id="saKinds"
+                        role="group"
+                        aria-label="종류"
+                      ></div>
+                    </div>
+                    <div class="sa-days" id="saDays"></div>
+                    <button
+                      type="button"
+                      class="adm-btn adm-btn-secondary sa-more"
+                      id="saMore"
+                      hidden
+                    >
+                      더 불러오기
+                    </button>
+                  </section>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -2836,5 +3034,6 @@
     <script src="resource-board-admin.js"></script>
     <script src="lms-admin.js"></script>
     <script src="lms-bulk.js"></script>
+    <script src="student-activity-admin.js"></script>
   </body>
 </html>

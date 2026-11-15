@@ -56,6 +56,15 @@ SQL Editor는 마지막 결과 표만 보여 준다. 여기 SQL 파일은 모두
   자기 예외 블록 안에서 기록, 이 표를 쓰는 다른 함수 없음, 하루 상한 앞 학생별 잠금(7306)·로그인 쪽 기다림 250ms. 기대 = 17행,
   `SUMMARY` `16 / 16`·`true`. 운영 반영(precheck·apply·verify DO
   3개, 로컬 안내문)의 verify가 이 점검을 1번으로 블록 안에서 그대로 실행한다. 로컬 검사 = `tests/student-activity-sql.spec.js`.
+  D91(2026-11-14)부터 13번("이 표를 쓰는 다른 함수 없음")은 아래 보기 함수 4개도 허용한다(그 밖은 여전히 실패).
+- `verify-student-activity-view.sql` — (2026-11-14 학생 활동 보기 화면 D91) 읽기 전용(카탈로그 select 하나). 읽기 함수 4개 —
+  `student_activity_options`·`_list`·`_detail`(anon·authenticated 실행, 호출자 범위 안만 답) / `_scope`(내부) — 의 실행 권한·
+  SECURITY DEFINER·search_path·STABLE(쓰기 불가), 세 함수가 `_scope`로 답함, 범위 = `lms_caller()`(최고관리자 전체 · 지사 자기 지사 ·
+  선생님 자기 반, 사용 중 학생만), 남의 반이면 0줄, 기간 = 한국 시간 날짜, 시청 시간 = vimeo·youtube 재생 초만(출판사 페이지 제외),
+  기록 표는 여전히 직접 권한·정책 없음. 기대 = 13행, `SUMMARY` `12 / 12`·`true`. 운영 반영(precheck·apply·verify DO 3개, 로컬
+  안내문)의 verify가 D90 점검을 1번, 이 점검을 2번으로 블록 안에서 그대로 실행하고, 시험 지사 2·선생님 2·지사 계정 2·학생 5명으로
+  계정별 범위(선생님 남의 반 0줄, 지사 남의 지사 0줄, 학생·로그인 없음 0줄)까지 본 뒤 전부 되돌린다(기대 "통과 12/12 실패 0").
+  로컬 검사 = `tests/student-activity-view-sql.spec.js`.
 - `fix-create-member-overload.sql` — 운영에만 있던 `create_member` 5인자 오버로드(`p_profile jsonb` 기본값) 삭제.
   기본값 있는 인자가 붙은 오버로드는 기존 4인자 호출을 모호하게 만든다(SQL `42725`, 관리자 '회원 저장' REST `PGRST203`).
 - `00-precheck-3b.sql` — (3B) 읽기 전용 한 문장. 역할·지사별 회원 수, 테스트 계정 존재, 기본 키, members에 기대는 외래 키·뷰·

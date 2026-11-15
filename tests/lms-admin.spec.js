@@ -36,11 +36,31 @@ test("lms admin: header button and menus per role", async ({ browser }) => {
       "admin",
       "Admin",
       // + 자료실 (resource board, 2026-11-03): the top admin only (B3)
-      ["content", "members", "classes", "branches", "bulk", "banner", "board"],
+      // + 학생 활동 (D91-1, 2026-11-14): all three, last
+      [
+        "content",
+        "members",
+        "classes",
+        "branches",
+        "bulk",
+        "banner",
+        "board",
+        "activity",
+      ],
       "content",
     ],
-    ["branch", "My Branch", ["members", "classes", "bulk"], "members"],
-    ["teacher", "My Class", ["members", "classes", "bulk"], "members"],
+    [
+      "branch",
+      "My Branch",
+      ["members", "classes", "bulk", "activity"],
+      "members",
+    ],
+    [
+      "teacher",
+      "My Class",
+      ["members", "classes", "bulk", "activity"],
+      "members",
+    ],
   ];
   for (const [role, label, menus, first] of cases) {
     const context = await browser.newContext();
@@ -85,7 +105,12 @@ test("lms admin: views outside the role are refused, also after a reload", async
   // reload on #admin: same guard
   await page.reload();
   await expect(page.locator("#adminScreen")).toHaveClass(/screen-active/);
-  expect(await visibleMenus(page)).toEqual(["members", "classes", "bulk"]);
+  expect(await visibleMenus(page)).toEqual([
+    "members",
+    "classes",
+    "bulk",
+    "activity", // D91
+  ]);
   await expect(page.locator("#adminViewMembers")).toBeVisible();
   await expect(page.locator("#adminViewContent")).toBeHidden();
   // nobody signed in: #admin → the login page

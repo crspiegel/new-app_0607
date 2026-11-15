@@ -111,10 +111,42 @@ const strip = (o) =>
     Object.entries(o).filter(([, v]) => v !== null && v !== undefined),
   );
 
+// D91 학생 활동: a KST day "YYYY-MM-DD" of a moment.
+const kstDay = (iso) =>
+  new Date(Date.parse(iso) + 9 * 3600 * 1000).toISOString().slice(0, 10);
+const kstStart = (day) => Date.parse(`${day}T00:00:00+09:00`);
+const daysBetween = (a, b) => Math.round((kstStart(b) - kstStart(a)) / 864e5);
+// a log row as student_activity_detail returns it (completed = generated)
+function activityRow(r, id) {
+  const duration = r.duration_sec ?? null;
+  return {
+    id,
+    member_id: r.member_id,
+    kind: r.kind,
+    level: r.level ?? null,
+    month: r.month ?? null,
+    book: r.book ?? null,
+    slot: r.slot ?? null,
+    label: r.label ?? null,
+    video_kind: r.video_kind ?? null,
+    started_at: new Date(r.started_at).toISOString(),
+    played_sec: r.played_sec ?? null,
+    duration_sec: duration,
+    max_pos_sec: r.max_pos_sec ?? null,
+    completed:
+      r.kind === "video" && duration > 0
+        ? (r.played_sec ?? 0) * 10 >= duration * 9
+        : null,
+    visible_sec: r.visible_sec ?? null,
+  };
+}
+
 // The page's Supabase calls, answered from `data`. `role` = who is signed in
 // on load: "admin" (JWT session), "branch" | "teacher" | "student" (LMS
-// token), or null. `classMembers` / `classes` = extra memberships / classes
-// on top of the seed. Returns the recorded calls and the live data.
+// token), or null. `classMembers` / `classes` / `members` = extra
+// memberships / classes / members on top of the seed; `activity` = rows of
+// the D90 log ({member_id, kind, started_at, …}) for the D91 views. Returns
+// the recorded calls and the live data.
 export async function stubLms(
   page,
   {
@@ -123,11 +155,15 @@ export async function stubLms(
     adminLogin = false,
     classMembers = [],
     classes = [],
+    members = [],
+    activity = [],
   },
 ) {
   const data = seedData();
   data.classes.push(...classes);
   data.classMembers.push(...classMembers);
+  data.members.push(...members);
+  data.activity = activity.map((r, i) => activityRow(r, i + 1));
   const sent = { rpc: [], login: [], logout: [], auth: 0 };
   let adminSignedIn = role === "admin";
   await page.addInitScript(
@@ -533,7 +569,160 @@ export async function stubLms(
       data.classMembers = work;
       return { status: "ok", assigned: rows.length, rows: out };
     },
+    // D91: the views of the log, as migration.sql "Student activity views"
+    // (the scope rules themselves are checked in SQL — PGlite spec + verify).
+    student_activity_options: (c) => {
+      const none = { all_classes: false, branches: [], classes: [] };
+      if (!c || (!c.admin && ![1, 2].includes(c.role))) return none;
+      const scope = activityScope(c);
+      const own = managedClassIds(c);
+      return {
+        all_classes: Boolean(c.admin || c.role === 1),
+        branches: data.branches
+          .filter((b) => c.admin || (c.role === 1 && b.id === c.branch_id))
+          .map((b) => ({
+            id: b.id,
+            name: b.name,
+            students: scope.filter((x) => x.branch_id === b.id).length,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+        classes: data.classes
+          .filter((k) => own.includes(k.id))
+          .map((k) => ({
+            id: k.id,
+            name: k.name,
+            branch_id: k.branch_id,
+            active: k.active,
+            students: scope.filter((x) => classesOf(x.member_id).includes(k.id))
+              .length,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      };
+    },
+    student_activity_list: (c, a) => {
+      if (!c || !a.p_from || !a.p_to) return [];
+      const span = daysBetween(a.p_from, a.p_to);
+      if (span < 0 || span > 366) return [];
+      if (a.p_class_id && !managedClassIds(c).includes(a.p_class_id)) return [];
+      return activityScope(c)
+        .filter((x) => !a.p_branch_id || x.branch_id === a.p_branch_id)
+        .filter(
+          (x) => !a.p_class_id || classesOf(x.member_id).includes(a.p_class_id),
+        )
+        .map((x) => ({
+          member_id: x.member_id,
+          login_id: x.login_id,
+          display_name: x.display_name,
+          ...activityCounts(x.member_id, a.p_from, a.p_to),
+        }))
+        .sort(
+          (p, q) =>
+            String(p.display_name ?? "").localeCompare(
+              String(q.display_name ?? ""),
+            ) || p.login_id.localeCompare(q.login_id),
+        );
+    },
+    student_activity_detail: (c, a) => {
+      const x = activityScope(c).find((m) => m.member_id === a.p_member_id);
+      if (!x) return null;
+      if (a.p_from && a.p_to && daysBetween(a.p_from, a.p_to) > 366) {
+        return null;
+      }
+      const kinds = {
+        "": ["login", "visit", "video", "game"],
+        login: ["login", "visit"],
+        video: ["video"],
+        game: ["game"],
+      }[a.p_kind ?? ""];
+      const limit = Math.min(Math.max(a.p_limit ?? 200, 1), 200);
+      const later = (r, at, id) =>
+        r.started_at > at || (r.started_at === at && r.id > id);
+      const rows = inPeriod(x.member_id, a.p_from, a.p_to)
+        .filter((r) => (kinds || []).includes(r.kind))
+        .filter(
+          (r) =>
+            !a.p_before_at ||
+            a.p_before_id == null ||
+            later(
+              {
+                started_at: new Date(a.p_before_at).toISOString(),
+                id: a.p_before_id,
+              },
+              r.started_at,
+              r.id,
+            ),
+        )
+        .sort((p, q) =>
+          p.started_at === q.started_at
+            ? q.id - p.id
+            : q.started_at.localeCompare(p.started_at),
+        );
+      return {
+        student: {
+          member_id: x.member_id,
+          login_id: x.login_id,
+          display_name: x.display_name,
+          classes: classesOf(x.member_id)
+            .filter((id) => c.role !== 2 || managedClassIds(c).includes(id))
+            .map((id) => data.classes.find((k) => k.id === id).name)
+            .sort(),
+        },
+        summary: activityCounts(x.member_id, a.p_from, a.p_to),
+        rows: rows.slice(0, limit).map(({ member_id: _m, ...r }) => r),
+        more: rows.length > limit,
+      };
+    },
   };
+
+  // D91: active students of the caller's scope (teacher: its classes).
+  function activityScope(c) {
+    if (!c || (!c.admin && ![1, 2].includes(c.role))) return [];
+    const own = managedClassIds(c);
+    return data.members.filter(
+      (x) =>
+        x.role === 3 &&
+        x.active &&
+        (c.admin ||
+          (c.role === 1 && x.branch_id === c.branch_id) ||
+          (c.role === 2 &&
+            x.branch_id === c.branch_id &&
+            classesOf(x.member_id).some((id) => own.includes(id)))),
+    );
+  }
+  function inPeriod(memberId, from, to) {
+    return data.activity.filter(
+      (r) =>
+        r.member_id === memberId &&
+        (!from || kstDay(r.started_at) >= from) &&
+        (!to || kstDay(r.started_at) <= to),
+    );
+  }
+  function activityCounts(memberId, from, to) {
+    const rows = inPeriod(memberId, from, to);
+    const sum = (list, k) => list.reduce((n, r) => n + (r[k] ?? 0), 0);
+    const videos = rows.filter((r) => r.kind === "video");
+    const seen = data.activity
+      .filter(
+        (r) => r.member_id === memberId && ["login", "visit"].includes(r.kind),
+      )
+      .map((r) => r.started_at)
+      .sort();
+    return {
+      last_seen_at: seen.length ? seen[seen.length - 1] : null,
+      days: new Set(rows.map((r) => kstDay(r.started_at))).size,
+      videos: videos.length,
+      completed: videos.filter((r) => r.completed === true).length,
+      watched_sec: sum(
+        videos.filter((r) => ["vimeo", "youtube"].includes(r.video_kind)),
+        "played_sec",
+      ),
+      games: rows.filter((r) => r.kind === "game").length,
+      game_sec: sum(
+        rows.filter((r) => r.kind === "game"),
+        "visible_sec",
+      ),
+    };
+  }
 
   await page.route(SUPABASE, async (route) => {
     const request = route.request();

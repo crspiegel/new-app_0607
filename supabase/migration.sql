@@ -3695,6 +3695,267 @@ notify pgrst, 'reload schema';
 -- ==== end Student activity ====
 
 -- ============================================================================
+-- Student activity views (D91, 2026-11-14) — step 2: the admin '학생 활동' menu
+-- ----------------------------------------------------------------------------
+-- Safe to re-run. Needs the "Student activity" block above. Read-only
+-- functions behind the admin menu '학생 활동' (#admin/activity) and a
+-- student's page (#admin/activity/<member_id>); the log table is unchanged
+-- and the browser still never reads it directly. Who sees whom = the
+-- caller's scope of today (D91-2), decided here from lms_caller() — never by
+-- the browser: a teacher → the active students of the classes it teaches
+-- (lms_managed_class_ids()), a branch account → the active students of its
+-- branch, the top admin → every active student. Anyone else (a student, a
+-- visitor), and a student, class or branch outside the scope, get an empty
+-- answer — never an error that would tell it exists. The counting is done
+-- here (D91-4), the browser gets one row per student: opened videos = video
+-- rows (every kind), watched to the end = completed rows, watched time = the
+-- played seconds of our player's rows (vimeo / youtube — a framed publisher
+-- page has no player, its seconds on screen are not watching), games = game
+-- rows (+ their seconds on screen). Days and periods are KST calendar days.
+-- ============================================================================
+
+-- The students the caller may see: active students (role 3) — of the
+-- classes a teacher teaches, of a branch account's branch, or all for the
+-- top admin. Internal (the three functions below).
+create or replace function public.student_activity_scope()
+returns table (member_id uuid, branch_id uuid)
+language sql
+stable
+security definer
+set search_path = public, extensions
+as $$
+  select m.member_id, m.branch_id
+    from public.lms_caller() c
+    join public.members m on m.role = 3 and m.active
+   where c.is_admin
+      or (c.role = 1 and m.branch_id = c.branch_id)
+      or (c.role = 2 and m.branch_id = c.branch_id
+          and exists (select 1 from public.class_members cm
+                       where cm.member_id = m.member_id
+                         and cm.class_id in (select public.lms_managed_class_ids())));
+$$;
+
+-- What the list may be narrowed to (D91-2): {all_classes, branches: [{id,
+-- name, students}], classes: [{id, name, branch_id, active, students}]} — a
+-- teacher: the classes it teaches (no branch, no "all classes"); a branch
+-- account: its branch and its classes; the top admin: every branch and
+-- class. students = the active students of the caller's scope in it.
+-- Anyone else: empty lists.
+create or replace function public.student_activity_options()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, extensions
+as $$
+declare
+  c record;
+begin
+  select * into c from public.lms_caller();
+  if not found or not (c.is_admin or c.role in (1, 2)) then
+    return jsonb_build_object('all_classes', false, 'branches', '[]'::jsonb,
+                              'classes', '[]'::jsonb);
+  end if;
+  return (
+    with s as materialized (select * from public.student_activity_scope())
+    select jsonb_build_object(
+      'all_classes', c.is_admin or c.role = 1,
+      'branches', coalesce((
+        select jsonb_agg(jsonb_build_object(
+                 'id', b.id, 'name', b.name,
+                 'students', (select count(*) from s where s.branch_id = b.id))
+               order by b.name)
+          from public.branches b
+         where c.is_admin or (c.role = 1 and b.id = c.branch_id)), '[]'::jsonb),
+      'classes', coalesce((
+        select jsonb_agg(jsonb_build_object(
+                 'id', k.id, 'name', k.name, 'branch_id', k.branch_id, 'active', k.active,
+                 'students', (select count(*) from public.class_members cm
+                                join s on s.member_id = cm.member_id
+                               where cm.class_id = k.id))
+               order by k.name)
+          from public.classes k
+         where c.is_admin
+            or (c.role = 1 and k.branch_id = c.branch_id)
+            or (c.role = 2 and k.branch_id = c.branch_id
+                and k.teacher_id = c.member_id)), '[]'::jsonb)));
+end;
+$$;
+
+-- The list (D91-3): one row per student of the scope — narrowed to a branch
+-- and / or a class the caller may see (another one: no rows) — with the
+-- period's counts and the last login / visit (of any time). The period =
+-- KST days p_from .. p_to (both included, 367 days at most).
+create or replace function public.student_activity_list(
+  p_from date, p_to date, p_branch_id uuid default null, p_class_id uuid default null
+)
+returns table (
+  member_id uuid, login_id text, display_name text, last_seen_at timestamptz,
+  days int, videos int, completed int, watched_sec int, games int, game_sec int
+)
+language plpgsql
+stable
+security definer
+set search_path = public, extensions
+as $$
+#variable_conflict use_column
+declare
+  v_from timestamptz;
+  v_to   timestamptz;
+begin
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 366
+     or (p_class_id is not null and not public.lms_can_manage_class(p_class_id)) then
+    return;
+  end if;
+  v_from := p_from::timestamp at time zone 'Asia/Seoul';
+  v_to   := (p_to + 1)::timestamp at time zone 'Asia/Seoul';
+  -- counted student by student (the (member_id, started_at) index): the work
+  -- follows the caller's students, never the whole log of the period
+  return query
+    with s as materialized (
+      select sc.member_id
+        from public.student_activity_scope() sc
+       where (p_branch_id is null or sc.branch_id = p_branch_id)
+         and (p_class_id is null
+              or exists (select 1 from public.class_members cm
+                          where cm.class_id = p_class_id and cm.member_id = sc.member_id))
+    )
+    select m.member_id, m.id, m.display_name,
+           (select max(y.started_at) from public.student_activity y
+             where y.member_id = m.member_id and y.kind in ('login', 'visit')),
+           a.days, a.videos, a.completed, a.watched_sec, a.games, a.game_sec
+      from s
+      join public.members m on m.member_id = s.member_id
+      cross join lateral (
+        select count(distinct (x.started_at at time zone 'Asia/Seoul')::date)::int as days,
+               count(*) filter (where x.kind = 'video')::int as videos,
+               count(*) filter (where x.kind = 'video' and x.completed)::int as completed,
+               coalesce(sum(x.played_sec) filter (
+                 where x.kind = 'video' and x.video_kind in ('vimeo', 'youtube')), 0)::int as watched_sec,
+               count(*) filter (where x.kind = 'game')::int as games,
+               coalesce(sum(x.visible_sec) filter (where x.kind = 'game'), 0)::int as game_sec
+          from public.student_activity x
+         where x.member_id = s.member_id
+           and x.started_at >= v_from and x.started_at < v_to) a
+     order by m.display_name, m.id;
+end;
+$$;
+
+-- One student's page (D91-5): {student: {member_id, login_id, display_name,
+-- classes}, summary: the period's counts + the last login / visit, rows: the
+-- period's rows newest first (p_kind '' | 'video' | 'game' | 'login' = login
+-- and visit), more: true when older rows remain}. Up to p_limit (≤ 200)
+-- rows; the next page = p_before_at / p_before_id of the last row. The
+-- period = KST days p_from .. p_to (NULL = open). NULL for a student outside
+-- the caller's scope (as for one that does not exist). A teacher sees the
+-- names of its own classes only. `label` is what the student's browser sent —
+-- the page shows it as text only.
+create or replace function public.student_activity_detail(
+  p_member_id uuid, p_from date default null, p_to date default null,
+  p_kind text default null, p_before_at timestamptz default null,
+  p_before_id bigint default null, p_limit int default 200
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, extensions
+as $$
+declare
+  c         record;
+  v_from    timestamptz;
+  v_to      timestamptz;
+  v_limit   int := least(greatest(coalesce(p_limit, 200), 1), 200);
+  v_kinds   text[];
+  v_student jsonb;
+  v_summary jsonb;
+  v_rows    jsonb;
+  v_more    boolean;
+begin
+  if p_member_id is null
+     or (p_from is not null and p_to is not null and (p_to < p_from or p_to - p_from > 366))
+     or not exists (select 1 from public.student_activity_scope() s
+                     where s.member_id = p_member_id) then
+    return null;
+  end if;
+  select * into c from public.lms_caller();
+  v_from := case when p_from is not null then p_from::timestamp at time zone 'Asia/Seoul' end;
+  v_to   := case when p_to is not null then (p_to + 1)::timestamp at time zone 'Asia/Seoul' end;
+  v_kinds := case coalesce(p_kind, '')
+               when '' then array['login', 'visit', 'video', 'game']
+               when 'login' then array['login', 'visit']
+               when 'video' then array['video']
+               when 'game' then array['game'] end; -- else NULL: no rows
+
+  select jsonb_build_object(
+           'member_id', m.member_id, 'login_id', m.id, 'display_name', m.display_name,
+           'classes', coalesce((
+             select jsonb_agg(k.name order by k.name)
+               from public.class_members cm
+               join public.classes k on k.id = cm.class_id
+              where cm.member_id = m.member_id
+                and (c.role is distinct from 2
+                     or (k.branch_id = c.branch_id and k.teacher_id = c.member_id))), '[]'::jsonb))
+    into v_student
+    from public.members m
+   where m.member_id = p_member_id;
+
+  select jsonb_build_object(
+           'last_seen_at', (select max(y.started_at) from public.student_activity y
+                             where y.member_id = p_member_id and y.kind in ('login', 'visit')),
+           'days', count(distinct (x.started_at at time zone 'Asia/Seoul')::date),
+           'videos', count(*) filter (where x.kind = 'video'),
+           'completed', count(*) filter (where x.kind = 'video' and x.completed),
+           'watched_sec', coalesce(sum(x.played_sec) filter (
+                            where x.kind = 'video' and x.video_kind in ('vimeo', 'youtube')), 0),
+           'games', count(*) filter (where x.kind = 'game'),
+           'game_sec', coalesce(sum(x.visible_sec) filter (where x.kind = 'game'), 0))
+    into v_summary
+    from public.student_activity x
+   where x.member_id = p_member_id
+     and (v_from is null or x.started_at >= v_from)
+     and (v_to is null or x.started_at < v_to);
+
+  with page as (
+    select x.id, x.kind, x.level, x.month, x.book, x.slot, x.label, x.video_kind,
+           x.started_at, x.played_sec, x.duration_sec, x.max_pos_sec, x.completed,
+           x.visible_sec,
+           row_number() over (order by x.started_at desc, x.id desc) as rn
+      from public.student_activity x
+     where x.member_id = p_member_id
+       and x.kind = any (v_kinds)
+       and (v_from is null or x.started_at >= v_from)
+       and (v_to is null or x.started_at < v_to)
+       and (p_before_at is null or p_before_id is null
+            or (x.started_at, x.id) < (p_before_at, p_before_id))
+     order by x.started_at desc, x.id desc
+     limit v_limit + 1
+  )
+  select coalesce(jsonb_agg(to_jsonb(p) - 'rn' order by p.rn)
+                    filter (where p.rn <= v_limit), '[]'::jsonb),
+         count(*) > v_limit
+    into v_rows, v_more
+    from page p;
+
+  return jsonb_build_object('student', v_student, 'summary', v_summary,
+                            'rows', v_rows, 'more', v_more);
+end;
+$$;
+
+revoke execute on function public.student_activity_scope() from public, anon, authenticated;
+revoke execute on function public.student_activity_options() from public;
+grant execute on function public.student_activity_options() to anon, authenticated;
+revoke execute on function public.student_activity_list(date, date, uuid, uuid) from public;
+grant execute on function public.student_activity_list(date, date, uuid, uuid) to anon, authenticated;
+revoke execute on function public.student_activity_detail(uuid, date, date, text, timestamptz, bigint, integer)
+  from public;
+grant execute on function public.student_activity_detail(uuid, date, date, text, timestamptz, bigint, integer)
+  to anon, authenticated;
+
+notify pgrst, 'reload schema';
+-- ==== end Student activity views ====
+
+-- ============================================================================
 -- AFTER running the above: register your first admin.
 -- 1) Dashboard → Authentication → Users → Add user (email + password).
 -- 2) Run, replacing the email with the one you just created:
