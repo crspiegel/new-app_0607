@@ -973,6 +973,9 @@ Junction`)으로 연결 → 그 폴더에서 Vite·시험. 끝나면 **junction�
   안 밟아** 이 버그를 통과시켰다. 지금은 1899×992 · 1920×900 · 2560×1080이 들어있다.
   최대화 후 단언은 **고정 대기 대신 조건 대기**(카드 rect == 인라인 크기)로 — 워커 3개
   병렬에서 300ms가 부족해 flake가 났다.
+- **다른 도메인 게임을 iframe에 넣을 때 `allow`에 `microphone`이 있어야 한다(`2026-12-01`, Read Aloud).** 없으면 브라우저가 허락 창
+  없이 바로 거부해 게임이 "마이크를 사용할 수 없어요"를 띄운다(게임 단독 주소에서는 정상). `#gameFrame` =
+  `allow="autoplay; fullscreen; microphone"`; `freshGameFrame()`은 `cloneNode`라 속성이 그대로 따라온다.
 
 ## 배경 편집기 (`background-editor.js`)
 
