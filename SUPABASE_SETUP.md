@@ -62,8 +62,8 @@ is separate from the GitHub/Vercel `crspiegel` accounts.
    ```
 
 That email + password is your **admin login** for the admin page (Phase 3).
-Member accounts (grades 1–3) are created later from the admin page itself —
-not here.
+Member accounts (roles 1–3: branch · teacher · student) are created later from
+the admin page itself — not here.
 
 ## Step 6 — Create `supabase-config.js`
 
@@ -99,16 +99,21 @@ followed by **Phase 3** (login, the 3 grades, member management, hidden signup).
 
 ## Quick reference — what the schema contains
 
-| Object                                         | Purpose                                                    |
-| ---------------------------------------------- | ---------------------------------------------------------- |
-| `content_pages(level, month, videos, covers)`  | Per-page video URLs + cover image URLs (40 rows max).      |
-| `members(id, password_hash, grade, active, …)` | Grade 1–3 accounts; bcrypt-hashed; login via RPC only.     |
-| `admins(user_id → auth.users)`                 | Which Auth users are admins (full write access).           |
-| `site_settings(key, value)`                    | Global flags, e.g. `signup_visible`.                       |
-| `verify_member_login(id, pw)` → grade          | Server-side login check; hash never leaves the DB.         |
-| `create_member` / `set_member_active`          | Admin-only member management (enforces the ≥4 ASCII rule). |
-| `covers` storage bucket                        | Uploaded book-cover images (public read, admin write).     |
+| Object                                                         | Purpose                                                              |
+| -------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `content_pages(level, month, videos, covers, labels)`          | Per-page video URLs + covers; level = beginner / level-1..3 (CHECK). |
+| `members(member_id, id, password_hash, role, branch_id, …)`    | LMS accounts, role 1–3; bcrypt-hashed; login via RPC only.           |
+| `admins(user_id → auth.users)`                                 | Which Auth users are admins (full write access).                     |
+| `site_settings(key, value)`                                    | Global flags, e.g. `signup_visible`.                                 |
+| `lms_login(id, pw, branch)` → `{status, token, role, …}`       | Server-side login check + session token; hash never leaves the DB.   |
+| `lms_member_*` / `lms_class_*` / `lms_branch_*` / `lms_bulk_*` | Member, class, branch and bulk management (admin, branch, teacher).  |
+| `covers` storage bucket                                        | Uploaded book-cover images (public read, admin write).               |
 
-**Account rule enforced both client- and server-side:** ID & password each
+(Until SQL 2 — Phase 3.5, 2026-11-28 — the table listed `members.grade`,
+`verify_member_login` and `create_member` / `set_member_active`; those are gone.
+The full record is `supabase/migration.sql`; LMS run order in `supabase/lms/README.md`.)
+
+**Account rule (Phase 2/3, superseded by the LMS rules in Phase 3B — new IDs
+`^[0-9a-z가-힣._-]{2,20}$`, see `supabase/migration.sql`):** ID & password each
 **≥4 characters, printable ASCII only** (letters/digits/symbols, case-sensitive,
 **no Korean, no spaces**).

@@ -136,9 +136,10 @@ similar work** so the same problems don't recur. Append to this as you learn mor
 - **`body.signed-in`** (admin OR member) hides the header Login button and shows Log out; **`body.is-admin`**
   additionally shows the Admin button. `updateAdminUI()` sets both; logout clears admin (`signOut`) AND the
   member session.
-- **Backend is fully provisioned** — `supabase/migration.sql` is "Phase 2+3" and was already run, so the
-  member RPCs (`verify_member_login`, `create_member` [admin-only, `^[!-~]{4,}$`], `set_member_active`) and
-  `site_settings` exist. **Phase 3 needed NO SQL change.** Admin-only RPCs are guarded by `is_admin()` server-
+- _(History — the three member RPCs are gone: `create_member` / `set_member_active` in 3B (D42),
+  `verify_member_login` in SQL 2 (3.5, D94); logins = `lms_login`.)_ **Backend is fully provisioned** —
+  `supabase/migration.sql` is "Phase 2+3" and was already run, so the member RPCs (`verify_member_login`,
+  `create_member` [admin-only, `^[!-~]{4,}$`], `set_member_active`) and `site_settings` exist. **Phase 3 needed NO SQL change.** Admin-only RPCs are guarded by `is_admin()` server-
   side; the anon key can still CALL them but they raise "not authorized" unless the caller is an admin.
 - **Account format** rule is `/^[\x21-\x7E]{4,}$/` on the client (mirrors the server `^[!-~]{4,}$`): ≥4
   printable-ASCII chars, no spaces, no Korean. Apply on member login + admin member-create.
@@ -237,21 +238,21 @@ similar work** so the same problems don't recur. Append to this as you learn mor
   members 직접 쓰기가 `permission denied for function lms_norm_id`).
 - ⚠ `current_setting('request.headers', true)`는 한 번 설정·되돌린 세션에서 NULL이 아니라 `''`를 돌려준다 →
   `nullif(…, '')` 후 `::json`. 안 하면 `invalid input syntax for type json`.
-- 운영 REST 헤더(2026-10-29 `lms_probe_headers` 탐침): `cf-connecting-ip`·`x-forwarded-for` = 실제 접속 IP, `x-real-ip` 없음.
+- 운영 REST 헤더(2026-10-29 `lms_probe_headers` 탐침 — 함수는 SQL 2(D94)에서 삭제): `cf-connecting-ip`·`x-forwarded-for` = 실제 접속 IP, `x-real-ip` 없음.
   ⚠ 요청에 `CF-Connecting-IP`를 넣으면 Cloudflare가 엣지에서 **403 `error code: 1000`**(PostgREST까지 안 감) → 위조 시험은
   헤더를 한 요청에 하나씩. 이 거절이 `lms_client_ip()`가 `cf-connecting-ip`만 믿는 근거다.
 - ⚠ **운영 DB에 저장소에 없는 객체가 있었다(2026-10-30 발견):** `members.profile` jsonb 열 + `create_member`
   5인자 오버로드(`p_profile jsonb default …`). 기본값 있는 인자를 붙인 오버로드는 기존 4인자 호출을 모호하게 만든다
   (SQL `42725 … is not unique`, REST `PGRST203`) → `create or replace`는 시그니처가 다르면 덮어쓰지 않고 하나를 더 만든다.
-  정리 = `supabase/lms/fix-create-member-overload.sql`(그 오버로드만 DROP). 열은 3.5에서 결정(D28).
+  정리 = `supabase/lms/fix-create-member-overload.sql`(그 오버로드만 DROP). 열은 SQL 2(D94, 아래)에서 처리: 데이터가
+  없으면 삭제, 있으면 멈춤.
 - `classes` ↔ `class_members` 정책이 서로를 조회하면 재귀 오류 → SECURITY DEFINER 도우미 함수로 끊는다.
 - 로그인 실패를 예외로 돌려주지 않는다(`lms_login`은 항상 jsonb) — 예외는 실패 카운터 증가까지 롤백한다.
-- ⚠ **`members.id`가 아직 pk(전역 유일)라 3.5 전에는 같은 아이디를 두 지사에 만들 수 없다** — 동명이인 테스트는
-  대소문자 변형(`zz-v-twin`/`ZZ-V-TWIN`)으로 한다. 3.3 전에 pk 교체 여부 결정(스펙 §4.9 위험 1). → **3B(D41)에서 교체됨**
-  (아래 "LMS SQL 3B"). 3B 이후에는 완전히 같은 아이디도 두 지사에 있을 수 있다(verify-3b `zz-v3-kim`).
+- (끝난 일) 3A 때는 `members.id`가 pk(전역 유일)라 같은 아이디를 두 지사에 만들 수 없었다. **3B(D41)에서 pk = `member_id`**
+  (아래 "LMS SQL 3B") → 완전히 같은 아이디도 두 지사에 있을 수 있다(verify-3b `zz-v3-kim`).
 - ⚠ **구 `verify_member_login`은 anon이 무제한 호출할 수 있는 비밀번호 확인 창구였다** — 새 잠금을 만들어도 이 길로
-  우회된다. 3A에서 본사 회원만 + 같은 잠금으로 재정의했다. 새 로그인 경로를 만들 때는 **같은 테이블을 읽는 옛 경로도**
-  잠금에 묶을 것.
+  우회된다. 3A에서 본사 회원만 + 같은 잠금으로 재정의했고 SQL 2(D94)에서 삭제했다. 교훈은 그대로: 새 로그인 경로를 만들 때는
+  **같은 테이블을 읽는 옛 경로도** 잠금에 묶거나 없앨 것.
 - ⚠ pgcrypto `crypt(pw, hash)`는 깨진 bcrypt(`$2a$06$short`)·빈 값·1글자 값이면 `invalid salt` 예외, 아무 2글자 이상
   문자열은 옛 DES 솔트로 받아들여 예외가 없다 → "평문 해시" 테스트 픽스처는 `$2a$06$short`처럼 써야 예외 경로를 탄다.
 - PGlite: `db.query()`는 한 문장만 → 여러 문장은 `db.exec()`(결과 배열, 마지막 행 있는 결과 = SQL Editor 표).
@@ -262,7 +263,8 @@ similar work** so the same problems don't recur. Append to this as you learn mor
   이미 기대는 고유 인덱스를 그대로 키로 바꿔서 외래 키를 안 건드린다. 제약 이름을 인덱스와 **같게** 해야 인덱스 이름이 안
   바뀐다 — 다르게 주면 인덱스가 새 이름으로 바뀌고, 3A의 `create unique index if not exists members_member_id_key`가 재실행 때
   같은 인덱스를 하나 더 만든다. 옛 키를 지운 뒤 `id`의 NOT NULL은 명시로 다시 건다(버전마다 동작이 다를 수 있음).
-- ⚠ **3A 시점 스크립트는 3B 이후 실행 금지**(`verify-3a`·`teacher-test-account`·`fix-create-member-overload`). 그 테스트는
+- ⚠ **3A 시점 스크립트는 3B 이후 실행 금지**(`00-precheck`·`verify-3a`·`teacher-test-account`·`fix-create-member-overload`,
+  파일 머리에 "SQL 2 뒤 실행 금지" 표시). 그 테스트는
   `tests/fixtures/migration-3a.sql`(커밋 `8176966` 사본, **수정 금지**)로 돈다. 새 migration 검사는 두 경로(3A 사본 → 새 파일 /
   빈 DB → 새 파일) × 2회 + 카탈로그(함수 본문·권한·제약·인덱스·정책·열) 무변화.
 - **LMS 쓰기는 전부 RPC**(`lms_caller()` = 관리자 JWT 또는 LMS 토큰). 범위 밖·안 보이는 대상 = `42501`(없는 대상과 같은 답 → 다른
@@ -270,8 +272,8 @@ similar work** so the same problems don't recur. Append to this as you learn mor
 - ⚠ **같은 아이디가 여러 지사에 있고 직원이 비밀번호를 정할 수 있으면, 아이디 단위 실패 카운터만으로는 뚫린다**(보안 검토 H1·H2):
   내 지사에 상대와 같은 아이디의 학생을 만들어 비밀번호를 추측값으로 바꿔 로그인하면 `ok`(내 학생만 맞음) / `choose`(추측이 상대
   비밀번호와 같음)로 실패 기록 없이 무제한 추측. → `lms_login`은 **계정별 키 `m:<member_id>`**에 "비교했는데 안 맞은 계정"마다 실패를
-  센다(다른 계정이 맞아도). 잠긴 계정은 비교하지 않는다(더미 bcrypt). `p_branch_id`가 있으면 그 지사만 비교. 옛 경로
-  `verify_member_login`도 같은 키. **새 로그인 경로를 만들 때도 계정별 키를 지킬 것.**
+  센다(다른 계정이 맞아도). 잠긴 계정은 비교하지 않는다(더미 bcrypt). `p_branch_id`가 있으면 그 지사만 비교. (옛 경로
+  `verify_member_login`도 같은 키였다 — SQL 2에서 삭제.) **새 로그인 경로를 만들 때도 계정별 키를 지킬 것.**
 - 잠금 해제(D46) `lms_unlock_member` = 그 회원의 `m:` 키 + 지사 공통 `id:` 키. 공통 키라 다른 지사의 같은 아이디도 풀리지만(수용),
   각 계정의 `m:` 키는 범위 안 사람(그 지사·담당 선생님·관리자)만 지운다 → 공통 키를 지워도 남의 계정 추측은 계속 막힌다.
 - 같은 아이디 학생이 매번 지사 없이 로그인하면 다른 지사 계정 키에 1회씩 쌓인다 → 클라이언트는 첫 로그인 뒤 기기에 지사를 기억해
@@ -302,6 +304,29 @@ use_column` + 별칭으로 전부 한정.
 - 검증 행이 실제로 회귀를 잡는지 **일부러 망가뜨린 변형**으로 확인했다(교사 범위·지사 목록·대량 롤백·중복 확인 지사·담당 교체 +
   보안 수정 4종(계정별 실패·잠긴 계정 건너뛰기·잠금 해제 범위·반 지정 학생만) = 9종 → 모두 실패 행 발생). 처음엔 "중복 확인이 넘겨받은
   지사를 믿음" 변형을 못 잡아 확인 행을 추가했다.
+
+### SQL 2 — LMS 정리 (Phase 3.5, 2026-11-28, PM 지시서 D94)
+
+- 범위: 레벨 CHECK 2개를 `migration.sql`에(D37) · 옛 레벨 키 읽기 제거 · `verify_member_login`·`lms_probe_headers`·`members.grade`
+  삭제 · 운영에만 있던 `members.profile`(D28, 데이터 없을 때만) 삭제 · 시퀀스 3개 anon/authenticated 권한 빼기(D22) · 정책용 도우미
+  `lms_member`·`lms_my_class_ids`의 PUBLIC 실행 빼기(D29, anon/authenticated는 명시 권한 유지). 블록 = `migration.sql` 맨 끝 DO 하나.
+- ⚠ **plpgsql 본문은 pg_depend에 안 잡힌다** → 열을 지울 때 그 열을 읽는 트리거 함수(`lms_members_compat`의 `new.grade`)를
+  **먼저** 바꿔야 한다. 안 그러면 열 삭제는 성공하고 그 뒤 members의 모든 insert/update가 "record new has no field"로 실패한다.
+  운영 apply는 3A 블록의 새 함수 원문을 DO 맨 앞에 넣는다(`docs/worker-briefs/2026-11-28-d94-sql-check.mjs`가 만든다).
+- ⚠ **앞쪽 블록이 지운 열을 직접 쓰면 `migration.sql` 재실행이 깨진다**(3A 백필 `case when grade …`, 3B `alter column grade drop
+not null`) → "열이 있을 때만" DO + `execute`로 감쌌다. 새 설치는 `members`를 처음부터 grade 없이 만든다.
+- 열 삭제는 그 열의 인덱스·한 열 CHECK를 **조용히 같이** 지운다 → 손으로 만든 객체가 사라지지 않게 미리 pg_depend로 검사(기대 =
+  그 열 자신의 기본값·한 열 CHECK뿐). 뷰·정책·다른 이름의 같은 함수·본문에서 이름을 쓰는 함수가 있으면 멈춤(CASCADE 없음).
+- ⚠ apply를 만들 때 함수 본문을 **들여쓰기만 바꿔도** `prosrc`(md5)가 달라져 "운영 + apply = 새 설치" 카탈로그 비교가 깨진다 →
+  원문 그대로 자른다.
+- 옛 상태에서 출발하는 테스트는 고정 사본 `tests/fixtures/migration-e61d9f5.sql`(SQL 2 직전 운영 파일, **수정 금지**)을 쓴다
+  (`levels-sql`: 옛 키 행을 심으려면 CHECK 없는 파일이 필요). `verify-3b.sql`은 SQL 2 뒤 스키마 기준으로 고쳤다(grade 넣기 제거).
+- Supabase 기본 권한(default privileges)이 새 identity 시퀀스에 anon·authenticated `rwU`를 준다 → 새 identity 표마다
+  `revoke all on sequence … from anon, authenticated`를 같이 쓴다(프로젝트 기본 권한 자체는 바꾸지 않음).
+- precheck 기대값 설명에 "멈춤" 단어가 들어가므로 자동 검사는 `startsWith("멈춤")`으로 본다(`includes` 아님).
+- ⚠ **SQL Editor는 선택한 글자만 실행한다** — DO 블록 안의 `alter table … drop column` 한 줄만 선택돼 Run되면 확인 없이 지워진다
+  (보안 검토 M1). 운영 DO의 파괴적 문장은 `execute '…'` 문자열로 쓴다(단독 선택 = 문법 오류). 표 잠금이 필요한 변경 앞에는
+  `set_config('lock_timeout', '5s', true)` — 바쁜 표 뒤에 줄 서서 LMS 요청을 막지 않고 바로 실패(다시 실행).
 
 ### LMS 관리자 화면 (Phase 3.3 / 3B-2, 2026-11-01)
 
@@ -1092,7 +1117,8 @@ level, book, slot)`)에서만.
 ## 레벨 키 정리 (`2026-10-29`, A)
 
 - **레벨 정의는 `video-source.js` `LEVELS` 한 곳.** 키 `beginner`·`level-1`·`level-2`·`level-3` = 화면 표기. 옛 키
-  `"Level 1".."Level 4"`(옛 Level 1 = Beginner)는 `legacy`로만 남아 옛 북마크·이름 안 바뀐 DB 행을 읽을 때 쓴다.
+  `"Level 1".."Level 4"`(옛 Level 1 = Beginner)는 `legacy`로만 남아 옛 북마크 주소를 바꿀 때 쓴다(DB 행 옛 키 읽기는
+  SQL 2에서 제거).
   새 키를 화면 표기("Level 1")와 똑같이 쓰지 않은 이유: 옛 Beginner 키와 같은 문자열이 되어 전환이 모호해진다.
 - ⚠ **테마 색을 키의 숫자에서 뽑지 말 것** — `levelThemeClass(key)` → `level-theme-<key>`. 예전 `/\d+/` 방식이면
   `level-1`이 Beginner 노랑이 되고 `beginner`에서 `play.js`가 예외로 멈춘다.
@@ -1101,7 +1127,9 @@ level, book, slot)`)에서만.
   지우지 말 것(아직 URL로 쓰임).
 - **DB 전환 순서: 코드 푸시 → `supabase/levels/01-rename.sql`.** 코드가 옛 키·새 키를 둘 다 읽고(`rowsByNewKey`,
   학생 페이지 `level=in.(…)`, 배경 삭제는 두 키 모두) 새 키 행이 이긴다. SQL을 먼저 돌리면 옛 코드가 빈 화면.
-  01은 끝에 CHECK를 걸어 옛 키 쓰기를 막는다. 호환 코드·CHECK의 migration.sql 합치기는 SQL 2(3.5) 백로그.
+  01은 끝에 CHECK를 걸어 옛 키 쓰기를 막는다. → **SQL 2(D94)에서 끝:** 옛 키 읽기 제거(`rowsByNewKey`·`levelDbKeys` 삭제,
+  학생 페이지 `level=eq.<key>`, 배경 삭제는 그 키 행만), 같은 CHECK가 `migration.sql`에도(빈 DB 새 설치 포함). 주소 호환
+  (`levelFromLegacy`·`levelFromAny`)은 그대로.
 - 옛 주소 `#months/Level%201`은 로드 때 `history.replaceState`로 새 키 주소로 바뀐다(기록이 늘지 않음). 알 수 없는
   레벨은 홈.
 - supabase-js `.in()`은 공백을 `+`로 보낸다(PostgREST는 공백으로 읽음) — 테스트에서 URL을 `decodeURIComponent`로
@@ -1495,6 +1523,9 @@ noreferrer">`(클릭 처리는 계속 `button.bd-att-dl`만). 새 종류의 설�
   기록 추가 여부 확인. 점검 스크립트 `docs/worker-briefs/2026-11-09-admin-routes-back-recheck.mjs`(D86 경로 그대로).
   ④ (D88에서 고침) 앱이 바꿔 쓰는 주소(지워진 글 → `#admin/board`)를 같은 문서에서 `page.goto` 한 뒤 `page.reload()`하면, 앱이 먼저
   주소를 바꿔 새로고침이 바뀐 주소로 감(전체 실행에서 가끔 실패) → `about:blank`를 먼저 열어 새 문서로 불러옴(새로고침과 같은 열기).
+- **백로그(흔들림, 2026-11-28 D94 전체 qa 1회, PM 11/30 수용):** ④ `#admin/board/edit/<id>` 새로고침 뒤 편집기(`#rbEditMode`)가 안 떠
+  30초 시간 초과(줄 179), ⑥ `?fwd=1#admin/board` 뒤 글 목록 첫 줄이 5초 안에 안 보임(줄 368). 단독 3/3 통과. **⑥은 처음 본 흔들림** —
+  다시 보이면 원인 조사(전체 실행 부하 의심; D94가 바꾼 화면 코드는 레벨 행 읽기뿐이라 관리자 게시판과 무관).
 
 ### 사용자 화면 뒤로·앞으로 (`2026-11-09`, PM 지시서 D88, 근거 D86 M4·M5·M6)
 

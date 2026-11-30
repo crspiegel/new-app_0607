@@ -402,6 +402,8 @@ lms_member().branch_id`, "자기 반" = `classes.teacher_id = me` 또는 `class_
 2. 클라이언트 배포: 로그인 폼(지사 선택) + 세션 토큰 + 역할별 관리자 메뉴. 기존 회원은 본사 지사 + 기존
    아이디·비밀번호로 그대로 로그인.
 3. 검증(실계정 4종) 후 SQL 2차: 구 RPC 제거, `id` → `login_id` rename, pk 교체, 구 unique 제거.
+   → 실제: pk 교체·옛 관리자 RPC 제거는 3B(D41·D42), `verify_member_login`·`grade` 등은 SQL 2(3.5, D94 — 아래 §4.8 점검표).
+   `id` → `login_id` 이름 바꾸기는 하지 않았다(D94 범위 밖).
 4. `NOTES.md`·`SUPABASE_SETUP.md` 갱신(관리자 아이디는 여전히 이메일, `@` 분기 유지).
 
 ### 4.8 보안 위험 목록
@@ -417,6 +419,19 @@ lms_member().branch_id`, "자기 반" = `classes.teacher_id = me` 또는 `class_
 | 아이디 열거                     | 중복 확인 RPC는 호출자 지사 안에서만 답한다                                                                                           |
 | 관리자 계정                     | 변경 없음(Supabase Auth + 이메일). 자가입 계속 꺼짐                                                                                   |
 | 기존 grade 3 "차단" 의미 소실   | §6 질문. 차단을 유지하려면 `members.blocked boolean` 별도 플래그                                                                      |
+
+**SQL 2(Phase 3.5, 2026-11-28, D94) 뒤 점검표** — `supabase/migration.sql` 맨 끝 블록, 검사 `tests/sql2-cleanup-sql.spec.js`.
+
+| 항목                                                         | 상태                                                                                                                             |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| 구 로그인 창구 `verify_member_login`(3A 전엔 잠금 우회 경로) | 삭제. 로그인은 `lms_login` 하나                                                                                                  |
+| 임시 헤더 탐침 `lms_probe_headers`(D7e)                      | 삭제. `lms_client_ip()`는 `cf-connecting-ip`만(D20)                                                                              |
+| `members.grade`(위 마지막 행)                                | 삭제. `role`이 대신(D13·D42). 차단 플래그는 만들지 않음                                                                          |
+| 운영에만 있던 `members.profile`(D28)                         | 데이터가 없으면 삭제, 있으면 반영이 멈추고 아무것도 안 바뀜(값은 출력 안 함)                                                     |
+| 기록 표 시퀀스 3개(D22)                                      | anon·authenticated 권한 없음 — 행은 SECURITY DEFINER 함수·Edge Function(service role)으로만                                      |
+| 함수 PUBLIC 실행(D29)                                        | 사이트가 직접 부르는 6개만. 정책용 `lms_member`·`lms_my_class_ids`는 anon·authenticated 명시 권한만. 옛 관리자 RPC = 3B에서 삭제 |
+| 레벨 키 CHECK(D37)                                           | `migration.sql`에도 — 빈 DB 새 설치도 4개 키만. 사이트의 옛 키 읽기 제거(주소 호환은 유지)                                       |
+| 하지 않은 것                                                 | `id` → `login_id` 이름 바꾸기, 실패 카운터 분리                                                                                  |
 
 ### 4.9 정오 메모 — Phase 3A 지시서(`2026-10-23`) 결정 D5a~D15 반영
 

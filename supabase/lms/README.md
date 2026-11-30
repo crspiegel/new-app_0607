@@ -4,9 +4,10 @@
 열기: Supabase 대시보드 → 프로젝트 → **SQL Editor** → **New query** → 파일 내용 전체 붙여넣기 → **Run**.
 SQL Editor는 마지막 결과 표만 보여 준다. 여기 SQL 파일은 모두 결과가 표 한 개로 나오게 만들어 두었다.
 
-> ⚠ **3A 시점 전용 — 3B 운영 반영 뒤 실행 금지:** `verify-3a.sql`·`teacher-test-account.sql`·`fix-create-member-overload.sql`
-> (대신 `verify-3b.sql`). 3B가 옛 회원 RPC를 지우고 기본 키를 `member_id`로 옮겨서, 이 셋은 3A 상태에서만 맞는다. 3B 운영 순서(D49)는
-> 멈춤 3에서 이 문서에 적는다.
+> ⚠ **3A 시점 전용 — 3B·SQL 2 운영 반영 뒤 실행 금지:** `00-precheck.sql`·`verify-3a.sql`·`teacher-test-account.sql`·
+> `fix-create-member-overload.sql` (대신 `verify-3b.sql`). 3B가 옛 회원 RPC를 지우고 기본 키를 `member_id`로 옮겼고, SQL 2(3.5)가
+> `members.grade`·`verify_member_login`을 지워서, 이 넷은 3A 상태에서만 맞는다(기록용으로 남김 — 각 파일 머리에 같은 표시).
+> SQL 2 운영 순서는 아래 "SQL 2 (Phase 3.5)" 절.
 
 실제로 한 순서(2026-10-29~30, 운영 결과 = 마지막 열). 다른 프로젝트·재구축 때도 이 순서를 따른다.
 
@@ -29,7 +30,7 @@ SQL Editor는 마지막 결과 표만 보여 준다. 여기 SQL 파일은 모두
   `branches=0 members=0 classes=0 attempts=0`이면 운영에 흔적이 없다는 뜻이다.
 - `false`·`ERROR` 행이 있으면 고치지 말고 표 전체를 워커에게 붙여넣는다. 7단계는 그 원인이 확인된 경우에만 쓴다.
 - 7단계는 `DROP` 하나뿐이다(CASCADE 없음 — 이 함수에 기대는 객체가 있으면 실패하고 아무것도 안 바뀐다). 저장소의
-  `create_member(text, text, smallint, text)`, `members.profile` 열(운영에만 있음, 3.5에서 결정), 다른 함수는 건드리지 않는다.
+  `create_member(text, text, smallint, text)`, `members.profile` 열(운영에만 있음 — SQL 2에서 처리), 다른 함수는 건드리지 않는다.
   SQL Editor가 파괴적 작업 확인 창을 띄우면 진행한다.
 - 결과 표에는 비밀번호·해시·토큰 원문이 나오지 않는다(토큰은 `token=43ch`처럼 길이만).
 - 클라이언트(3.2 로그인 화면) 푸시는 **2번이 끝난 뒤에만** 한다. 순서가 바뀌면 로그인 요청이 404로 실패한다.
@@ -70,10 +71,38 @@ SQL Editor는 마지막 결과 표만 보여 준다. 여기 SQL 파일은 모두
 - `00-precheck-3b.sql` — (3B) 읽기 전용 한 문장. 역할·지사별 회원 수, 테스트 계정 존재, 기본 키, members에 기대는 외래 키·뷰·
   트리거·정책·함수, 옛 RPC, `members.profile`(개수만). 값이 "멈춤"으로 시작하면 migration.sql을 실행하지 않는다.
 - `verify-3b.sql` — (3B) 지사 2개·역할별 계정(같은 아이디 포함)으로 D45 권한 표의 허용·거부, 아이디 충돌·접미사, 잠금 해제, 삭제·세션
-  삭제, 대량 생성·배정(전부 롤백), 기본 키·옛 RPC 삭제를 확인하고 전부 되돌린다(마지막 `trace` 행).
+  삭제, 대량 생성·배정(전부 롤백), 기본 키·옛 RPC 삭제를 확인하고 전부 되돌린다(마지막 `trace` 행). **SQL 2(2026-11-28)부터 SQL 2 뒤
+  스키마 기준**(회원을 grade 없이 넣고, grade·profile 열과 `verify_member_login`·`lms_probe_headers`가 없음을 확인) — SQL 2 블록을
+  실행한 DB에서만 돌린다(3B 시점 사본은 git 기록).
 - 로컬 검증: `npm.cmd run test:sql` (PGlite 임베디드 Postgres, 운영 접속 없음) — `tests/lms-sql.spec.js`(운영의 오버로드
   재현 → 42725 → 7단계 → 통과 포함, 3B 이후 3A 사본 `tests/fixtures/migration-3a.sql`로 실행), `tests/lms-3b-sql.spec.js`(3A 사본 →
-  새 migration ×2 업그레이드 경로 + 빈 DB 새 설치 경로 → verify-3b), `tests/teacher-resources-sql.spec.js`.
+  새 migration ×2 업그레이드 경로 + 빈 DB 새 설치 경로 → verify-3b), `tests/teacher-resources-sql.spec.js`,
+  `tests/sql2-cleanup-sql.spec.js`(SQL 2 — 아래 절).
+
+## SQL 2 (Phase 3.5, 2026-11-28, D94) — LMS 정리
+
+`../migration.sql` 맨 끝 "SQL 2 (Phase 3.5)" 블록(DO 하나 = 한 트랜잭션). 확인을 먼저 하고, 하나라도 걸리면 오류로 멈추며 아무것도
+바뀌지 않는다: 옛 레벨 키 행(→ `../levels/01-rename.sql` 먼저) · `members.profile`에 데이터가 있는 행(개수만 보여 줌, D28 — 주인
+결정) · 지울 것에 기대는 객체(뷰·정책·트리거·인덱스·제약·같은 이름의 다른 함수·본문에서 이름을 쓰는 public 함수). 그다음 레벨 CHECK
+2개(01-rename과 같은 이름·정의, 있으면 그대로, D37) · `verify_member_login`·`lms_probe_headers`·`members.grade`·`members.profile` 삭제 ·
+시퀀스 3개 anon/authenticated 권한 빼기(D22) · `lms_member`·`lms_my_class_ids` PUBLIC 실행 빼기(D29, anon/authenticated는 그대로).
+사이트가 부르는 함수 40개의 권한은 바뀌지 않는다.
+
+운영 반영(SQL Editor, D31 DO 방식 — 안내문·DO 파일 3개는 워커 로컬 `docs/worker-briefs/2026-11-28-d94-*`):
+
+| 순서 | 누가   | 무엇                                                                                                          | 기대 결과                                                                                                           |
+| ---- | ------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1    | 사용자 | precheck DO(읽기 전용, 결과 = 빨간 `PRECHECK-D94` 문구 14줄)                                                  | 맨 앞 "멈춤" 없음, "지금 상태: 반영 전", 줄마다 적힌 기대값(9번 profile 데이터 0, 10번 내려받기 시퀀스만 권한 있음) |
+| 2    | 사용자 | apply DO = 이 블록 + 3A 블록의 `lms_members_compat`(grade 없는 본문)을 맨 앞에(운영 함수가 아직 grade를 읽음) | `Success. No rows returned`. 파괴적 작업 확인 창이 뜨면 실행. 오류면 아무것도 안 바뀜                               |
+| 3    | 사용자 | verify DO(시험 지사·학생 1명으로 로그인·세션·잠금 기록·트리거를 확인하고 전부 되돌림)                         | 빨간 `VERIFY-D94 (전부 되돌림) 통과 14/14 실패 0`                                                                   |
+| 4    | 워커   | (PM "푸시" 뒤) 옛 레벨 키 읽기를 뺀 사이트 코드 푸시                                                          | 순서는 SQL 먼저 → 푸시가 기본(지금 운영 코드도 SQL 2 뒤 그대로 동작, 새 코드도 SQL 전 동작 — 어느 쪽도 안전)        |
+
+**운영 결과(2026-11-30):** precheck 15줄 기대값 일치(멈춤 없음, profile 데이터 0) → apply `Success. No rows returned` → verify
+`통과 14/14 실패 0` → 사이트 코드 푸시.
+
+로컬 검사: `tests/sql2-cleanup-sql.spec.js`(운영 사본 = 3A + profile 열 → `tests/fixtures/migration-e61d9f5.sql` → 01-rename → 새 파일 ×2 =
+빈 DB → 새 파일 ×2, 남는 기능·기록 표 권한·멈춤 2가지), 운영 DO 3개는 워커 로컬 `2026-11-28-d94-sql-check.mjs`(PGlite 70항목). 보안 검토(M1) 반영: 지우는 문장은
+EXECUTE 문자열(편집기에서 그 줄만 선택해 실행하면 문법 오류 — 확인 없이 지우지 않음), `lock_timeout` 5초(members가 바쁘면 바로 실패, 다시 실행).
 
 ## 교사 자료실 확인용 선생님 테스트 계정 (2026-10-29)
 

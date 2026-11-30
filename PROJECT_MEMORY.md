@@ -10,31 +10,32 @@ History, old backlog, open questions → `docs/PROJECT_MEMORY-archive.md`. Doc m
   (+ `background-editor.js`, `hero-banner.js`, `supabase-config.js`).
 - Backend = **Supabase** (Auth + Postgres + Storage) via the CDN UMD build — no framework, no build.
   Reads public (anon key), **writes admin-only via RLS** (`is_admin()`).
-- Live: admin content manager, login + 3 member grades, background editor, hero banner carousel,
+- Live: admin content manager, LMS login (roles 1-3), background editor, hero banner carousel,
   game modal, per-level toolbars (Beginner 4 buttons, Level 1-3 six). Level keys = `beginner`, `level-1..3` in
-  code **and DB** (`01-rename` live `2026-10-31`, CHECK on both tables); old-key compat reads go in SQL 2 (3.5).
+  code **and DB** (`01-rename` live `2026-10-31`, CHECK on both tables); D94 puts the CHECKs in `migration.sql` and drops the old-key reads.
 - The Next.js/Capacitor rebuild is out of scope (`PLATFORM_ROADMAP.md`).
 
 ## ⏳ In-progress work
 
-Live = **`376637c`** (`2026-11-15`: D91; D90 `b7ab283`, below). Older: archive.
+Live = **`e61d9f5`** (`2026-11-15`: D92; D91 `376637c`, below). Older: archive.
 
 - **교사자료실 게시판** (briefs `11-03`~`11-07`): live, 게시판 켬, 레벨별 자료실 켜짐. 2차-1 · 2차-2
   (글꼴 `board_font_ko/en`, 로그인 끝남 안내) · 이름 변경 '레벨별 자료실' · D77 나눔스퀘어라운드(굵게 EB) live. NOTES "수정 2차"~.
   D81 ZIP · D82 하루 1,000 · D85 목록 정돈 live `11/09` (archive).
 - **뒤로·앞으로** D87 관리자 주소 · D88 사용자 화면(영상·게임 창 뒤로 = 창만 닫힘) · D89 관리자 작은 창 — live `11/09`~`11/11`
   (archive; spec "Admin / Site Addresses", NOTES).
-- **학생 활동 기록 D90** (live `11/14`, 기록만) 학생(role 3)의 로그인·그날 첫 접속·영상/게임 창(재생 초·90% = 끝까지·게임 보인 초)
-  → 표 `student_activity`(학생 1명 하루 200줄까지). 운영 SQL `11/14`. NOTES "학생 활동 기록".
-- **학생 활동 보기 D91** (live `11/15`) 관리자 메뉴 '학생 활동'(A안 목록·학생 상세·회원 관리 [활동], `#admin/activity[/<id>]`),
-  읽기 함수 4개(범위 = 서버). 운영 SQL `11/15`(verify 12/12). NOTES "학생 활동 — 2단계".
-- **D92** (local `11/15`, 미커밋) 관리자 머리줄 [지사 · 반], 회원 관리 `아이디 (이름)`, 학생 상세 뒤로 버튼. 화면만. NOTES "관리자 머리줄 소속".
+- **학생 활동 기록 D90** (live `11/14`) 학생 로그인·첫 접속·영상/게임 창 → 표 `student_activity`(하루 200줄). NOTES "학생 활동 기록".
+- **학생 활동 보기 D91** (live `11/15`) 관리자 '학생 활동'(목록·상세, `#admin/activity[/<id>]`), 읽기 함수 4개. NOTES "학생 활동 — 2단계".
+- **D92** (live `11/15`) 관리자 머리줄 [지사 · 반], 회원 관리 `아이디 (이름)`, 학생 상세 뒤로 버튼. 화면만. NOTES "관리자 머리줄 소속".
+- **D93** (`11/28`) 관리자 가이드 2판 사진 33장(로컬) → PM PDF 조립 완료. 코드 변경 0.
+- **D94 3.5 SQL 2** (live `11/30`: 운영 SQL 3단계 통과 + 푸시) `migration.sql` 맨 끝 블록(레벨 CHECK · `verify_member_login`·`lms_probe_headers`·
+  `grade`·`profile`(빈 경우만) 삭제 · 시퀀스·PUBLIC 실행 정리) + 옛 레벨 키 읽기 제거. NOTES "SQL 2".
 
 - **TPS requests (10/20 meeting)** — review · plan `docs/superpowers/{specs,plans}/2026-10-22-tps-requests-*.md`.
   Phase 1, 2A, 2B, 3A, **3B live**: "LMS (Phase 3B)"
   block (pk `member_id`, scoped RPCs D41–D56, `verify-3b.sql` 347); 3.3 admin screens (`lms-admin.js`), 3.4 Excel
   (`lms-bulk.js`, SheetJS in `vendor/`); live account check done.
-  3.5 next: levels CHECKs into `migration.sql` (D37), `members.profile`, sequence grants. Phase 4 (R4) **cancelled** → B.
+  3.5 = D94 above. Phase 4 (R4) **cancelled** → B.
 - **A levels + B teacher resources** — design `docs/superpowers/specs/2026-10-29-levels-teacher-resources-design.md`.
   A done (Snapshot; archive).
   - B live: '레벨별 자료실' (옛 '교사 자료실'; admin + LMS role 1/2) → private bucket; download via Edge Function
