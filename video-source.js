@@ -6,7 +6,7 @@
    Data and pure functions only: no DOM access at the top level, so
    scripts/make-qr-list.mjs can also evaluate this file in Node. */
 
-/* exported LEVELS, levelLabel, levelFromLegacy, levelFromAny, levelDbKeys,
+/* exported LEVELS, levelLabel, levelFromLegacy, levelFromAny,
    levelThemeClass,
    months, lessonTypes, weekdays, toolbarButtons,
    allSlotKeys, qrLevelCode, levelFromQrCode, monthNumber, monthFromNumber,
@@ -44,8 +44,9 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri"];
    data-level attributes, the CSS class level-theme-<key> and file paths.
    `label` is the on-screen name. `qr` is the student-page token — a PRINT
    CONTRACT, never change it. `legacy` is the key used until 2026-10 (old
-   "Level 1" was Beginner): read only for old bookmarks and DB rows that
-   supabase/levels/01-rename.sql has not renamed yet. */
+   "Level 1" was Beginner): read only for old bookmarks. DB rows carry the
+   key alone (supabase/levels/01-rename.sql, live 2026-10-31; the DB CHECKs
+   since SQL 2). */
 const LEVELS = [
   { key: "beginner", label: "Beginner", qr: "b", legacy: "Level 1" },
   { key: "level-1", label: "Level 1", qr: "l1", legacy: "Level 2" },
@@ -74,15 +75,6 @@ function levelFromLegacy(value) {
 // A stored or linked level in either form → the new key; null if unknown.
 function levelFromAny(value) {
   return levelInfo(value) ? value : levelFromLegacy(value);
-}
-
-// The values a DB row of this level may still carry: the key and, until
-// supabase/levels/01-rename.sql has run, its old key — for the reads and
-// deletes that must catch both. [] for an unknown level. Remove with the
-// legacy reads in SQL 2 (Phase 3.5).
-function levelDbKeys(level) {
-  const info = levelInfo(level);
-  return info ? [info.key, info.legacy] : [];
 }
 
 // The per-level color class (board.css / styles.css). From the key itself —

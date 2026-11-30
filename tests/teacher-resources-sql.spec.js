@@ -104,10 +104,10 @@ test("teacher resources sql: bucket, RPCs, storage policies", async ({}, testInf
       insert into auth.users (id, email) values
         ('${ADMIN_UID}', 'admin@example.test'), ('${OTHER_UID}', 'other@example.test');
       insert into public.admins (user_id) values ('${ADMIN_UID}');
-      insert into public.members (id, password_hash, grade, role) values
-        ('t-branch', extensions.crypt('pw-1', extensions.gen_salt('bf')), 1, 1),
-        ('t-teacher', extensions.crypt('pw-2', extensions.gen_salt('bf')), 2, 2),
-        ('t-student', extensions.crypt('pw-3', extensions.gen_salt('bf')), 3, 3);
+      insert into public.members (id, password_hash, role) values
+        ('t-branch', extensions.crypt('pw-1', extensions.gen_salt('bf')), 1),
+        ('t-teacher', extensions.crypt('pw-2', extensions.gen_salt('bf')), 2),
+        ('t-student', extensions.crypt('pw-3', extensions.gen_salt('bf')), 3);
     `);
     const tokenOf = async (id, pw) =>
       (
@@ -483,8 +483,8 @@ async function people(db) {
   await db.exec(`
     insert into auth.users (id, email) values ('${ADMIN_UID}', 'admin@example.test');
     insert into public.admins (user_id) values ('${ADMIN_UID}');
-    insert into public.members (id, password_hash, grade, role) values
-      ('t-teacher', extensions.crypt('pw-2', extensions.gen_salt('bf')), 2, 2);`);
+    insert into public.members (id, password_hash, role) values
+      ('t-teacher', extensions.crypt('pw-2', extensions.gen_salt('bf')), 2);`);
   const teacher = (
     await as(
       db,
@@ -665,9 +665,9 @@ test("teacher resources sql: D64 — a slot holds a file OR a Google Drive file"
     const { admin, teacher } = await people(db);
     await db.exec(`
       insert into auth.users (id, email) values ('${OTHER_UID}', 'other@example.test');
-      insert into public.members (id, password_hash, grade, role) values
-        ('t-branch', extensions.crypt('pw-1', extensions.gen_salt('bf')), 1, 1),
-        ('t-student', extensions.crypt('pw-3', extensions.gen_salt('bf')), 3, 3);`);
+      insert into public.members (id, password_hash, role) values
+        ('t-branch', extensions.crypt('pw-1', extensions.gen_salt('bf')), 1),
+        ('t-student', extensions.crypt('pw-3', extensions.gen_salt('bf')), 3);`);
     const tokenOf = async (id, pw) =>
       (
         await as(

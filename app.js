@@ -2163,18 +2163,11 @@ function slotLabel(slot, level, month) {
   return slot;
 }
 
-// Until supabase/levels/01-rename.sql has run, live rows still carry the old
-// level keys ("Level 1" = Beginner). Give each row its new key and put the
-// old-key rows first, so a page already re-saved under its new key wins over
-// its stale old copy. Rows with an unknown level are dropped. (Remove with
-// SQL 2 / Phase 3.5, once no old key is left.)
-function rowsByNewKey(rows) {
-  const legacyFirst = (item) => (item.level === item.row.level ? 1 : 0);
-  return rows
-    .map((row) => ({ row, level: levelFromAny(row.level) }))
-    .filter((item) => item.level)
-    .sort((a, b) => legacyFirst(a) - legacyFirst(b))
-    .map(({ row, level }) => ({ ...row, level }));
+// Rows are cached by their level key as stored; only the four keys count.
+// supabase/levels/01-rename.sql (live 2026-10-31) moved the old keys and the
+// DB CHECKs refuse anything else since SQL 2 (D37) — no old-key mapping.
+function knownLevelRows(rows) {
+  return rows.filter((row) => LEVELS.some((item) => item.key === row.level));
 }
 
 // Load every content_pages row into the cache so user pages reflect saved data.
@@ -2188,7 +2181,7 @@ async function hydrateContent() {
   const { data, error } = await sb.from("content_pages").select("*");
   window.craContent.settled = true;
   if (error || !data) return;
-  rowsByNewKey(data).forEach((row) => {
+  knownLevelRows(data).forEach((row) => {
     contentCache[pageKey(row.level, row.month)] = {
       videos: row.videos || {},
       covers: row.covers || {},
@@ -2216,7 +2209,7 @@ async function hydrateBackgrounds() {
   const { data, error } = await sb.from("page_backgrounds").select("*");
   window.craBg.settled = true;
   if (error || !data) return;
-  rowsByNewKey(data).forEach((row) => {
+  knownLevelRows(data).forEach((row) => {
     bgCache[bgKey(row.level, row.page, row.month)] = row.data || {};
   });
   window.craBg.ready = true;

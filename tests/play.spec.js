@@ -1381,10 +1381,9 @@ test("play: cost guard — no Storage, one content read, covers are static", asy
   await expect(page.locator("#playFrame iframe")).toHaveCount(1);
   expect(supabase.filter((url) => /\/storage\//.test(url))).toEqual([]);
   expect(calls).toHaveLength(1);
-  // The new key and its old twin in one read (until 01-rename.sql has run).
-  expect(decodeURIComponent(calls[0])).toContain(
-    'level=in.(level-1,"Level 2")',
-  );
+  // The new key only, in one read (old-key reads removed in SQL 2).
+  expect(decodeURIComponent(calls[0])).toContain("level=eq.level-1");
+  expect(decodeURIComponent(calls[0])).not.toContain("Level 2");
   expect(calls[0]).toContain("month=eq.March");
   expect(calls[0]).toContain("select=level,videos,labels");
   expect(supabase).toEqual(calls);

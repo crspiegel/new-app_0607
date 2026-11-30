@@ -1,4 +1,6 @@
 -- ============================================================================
+-- ⚠ SQL 2(3.5, 2026-11-28) 뒤 실행 금지 — members.grade·verify_member_login이 없다. 기록용으로만 남김.
+--   Do NOT run after SQL 2 (Phase 3.5) either: members.grade and verify_member_login are gone.
 -- LMS Phase 3A — 00-precheck.sql  (READ-ONLY)
 -- ----------------------------------------------------------------------------
 -- Run BEFORE the "LMS (Phase 3A)" block of supabase/migration.sql.

@@ -11,9 +11,16 @@ import { SUPABASE_SHIM, lastRows } from "./sql-shim.mjs";
 // live, the SQL not run yet) → 00-precheck → 01-rename → 00-precheck, a second
 // 01-rename, the CHECKs, migration.sql re-run on the renamed data; and a run
 // that must stop and undo everything.
+//
+// Since SQL 2 (Phase 3.5, D37) migration.sql adds the same CHECKs itself and
+// refuses an old key, so the old-key rows are seeded on the frozen copy made
+// before it (tests/fixtures/migration-e61d9f5.sql = the live file then); the
+// re-run step uses the current file. The current file on old keys stops:
+// tests/sql2-cleanup-sql.spec.js.
 
 const read = (file) => readFileSync(path.resolve(file), "utf8");
 const MIGRATION = read("supabase/migration.sql");
+const MIGRATION_BEFORE_SQL2 = read("tests/fixtures/migration-e61d9f5.sql");
 const PRECHECK = read("supabase/levels/00-precheck.sql");
 const RENAME = read("supabase/levels/01-rename.sql");
 
@@ -27,7 +34,7 @@ const precheckRows = (rows) =>
 async function seededDb() {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(SUPABASE_SHIM);
-  await db.exec(MIGRATION);
+  await db.exec(MIGRATION_BEFORE_SQL2);
   await db.exec(`
     insert into public.content_pages (level, month, labels) values
       ('Level 1', 'March', '{"game":"b-old"}'),

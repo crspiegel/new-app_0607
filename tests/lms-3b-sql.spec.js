@@ -12,6 +12,10 @@ import { SUPABASE_SHIM, lastRows } from "./sql-shim.mjs";
 //   ② fresh   — an empty database → the current migration.sql only.
 // supabase/lms/verify-3b.sql then checks every allow / deny of decision D45
 // (and D41–D47) and leaves no trace.
+// Since SQL 2 (Phase 3.5, D94) the current file also drops members.grade and
+// the hand-made members.profile — only when no row holds profile data, so the
+// upgrade below starts from a live copy whose profile column is empty (with
+// data the file stops: tests/sql2-cleanup-sql.spec.js).
 
 const read = (file) => readFileSync(path.resolve(file), "utf8");
 const MIGRATION_3A = read("tests/fixtures/migration-3a.sql");
@@ -35,17 +39,19 @@ const OLD_MEMBERS = `
 // Found on the live project (2026-10-30, D28): a hand-made members.profile
 // jsonb column. Kept until 3.5; the precheck counts its rows, never prints them.
 const LIVE_PROFILE = `
-  alter table public.members add column profile jsonb default '{}'::jsonb;
-  update public.members set profile = '{"note":"secret-x"}' where id = 'teach1';
-`;
+  alter table public.members add column profile jsonb default '{}'::jsonb;`;
+const PROFILE_DATA = `
+  update public.members set profile = '{"note":"secret-x"}' where id = 'teach1';`;
 
-// The live database today: 3A + teacher resources (8176966), members, profile.
-async function liveState(db) {
+// The live database before 3B: 3A + teacher resources (8176966), members,
+// the profile column (with one row of data unless profileData is false).
+async function liveState(db, { profileData = true } = {}) {
   await db.exec(SUPABASE_SHIM);
   await db.exec(MIGRATION_3A.slice(0, LMS_START_3A));
   await db.exec(OLD_MEMBERS);
   await db.exec(MIGRATION_3A);
   await db.exec(LIVE_PROFILE);
+  if (profileData) await db.exec(PROFILE_DATA);
 }
 
 // Code without comments and string contents (to look at keywords only).
@@ -247,7 +253,7 @@ test("lms 3b sql: upgrade — live 3A state → migration ×2 → verify-3b, no 
   test.setTimeout(240000);
   const db = new PGlite({ extensions: { pgcrypto } });
   try {
-    await liveState(db);
+    await liveState(db, { profileData: false });
     // a database that ran the first 3B draft (ccb7dce) has lms_member_list
     // without in_class — the migration must replace it, not fail
     await db.exec(`create function public.lms_member_list(p_branch_id uuid default null)
@@ -266,7 +272,8 @@ test("lms 3b sql: upgrade — live 3A state → migration ×2 → verify-3b, no 
     ).toBe(true);
     expect(await rows(db, ids)).toEqual(before); // member_id never churns
 
-    // precheck after: the new key, the old RPCs gone, profile left alone
+    // precheck after: the new key, the old RPCs gone; since SQL 2 the empty
+    // profile column and grade are gone too
     const after = lastRows(
       await db.exec(read("supabase/lms/00-precheck-3b.sql")),
     );
@@ -276,9 +283,9 @@ test("lms 3b sql: upgrade — live 3A state → migration ×2 → verify-3b, no 
     expect(v(9)).toBe("members_lms_compat, members_lms_end_sessions");
     expect(v(13)).toBe("(none)");
     expect(v(14)).toBe("(none)");
-    expect(v(16)).toBe("yes");
-    expect(v(17)).toBe("1");
-    expect(v(18)).toBe("false");
+    expect(v(16)).toBe("no");
+    expect(v(17)).toBe("0");
+    expect(v(18)).toBeNull(); // no grade column left to be NOT NULL
     expect(v(19)?.split(", ")).toHaveLength(17);
     expect(v(21)).toBe("yes");
 

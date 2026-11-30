@@ -80,8 +80,8 @@ async function people(db) {
     insert into auth.users (id, email) values ('${ADMIN_UID}', 'admin@example.test');
     insert into public.admins (user_id) values ('${ADMIN_UID}');
     insert into public.branches (code, name) values ('two', '둘째 지사');
-    insert into public.members (id, password_hash, grade, role, display_name, branch_id, active)
-    select v.id, 'x', v.role, v.role, v.name,
+    insert into public.members (id, password_hash, role, display_name, branch_id, active)
+    select v.id, 'x', v.role, v.name,
            (select b.id from public.branches b where b.code = v.code), v.active
       from (values
         ('b1', 1, '본사 지사', 'hq', true),

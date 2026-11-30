@@ -18,12 +18,11 @@ const PUBLISHER = "https://tps-education.com/58?video=173725167";
 const GAME = "https://book-english-games.vercel.app/play/the-tractor";
 
 // March for every level: filled + empty slots, two covers (one for Beginner),
-// custom book titles on the 6-button levels. The rows keep the OLD level keys
-// ("Level 1" = Beginner) on purpose: they are the bytes these baselines were
-// taken from, and the pages must read them through the legacy fallback
-// (levelFromAny) until supabase/levels/01-rename.sql has run and that
-// fallback is removed (plan backlog, SQL 2 / 3.5) — then switch to new keys.
-const ROWS = ["Level 1", "Level 2", "Level 3", "Level 4"].map((level, i) => ({
+// custom book titles on the 6-button levels. Until SQL 2 (3.5) the rows kept
+// the OLD level keys ("Level 1" = Beginner), read through the legacy fallback;
+// the fallback is gone, so they carry the new keys — the same rows, the same
+// level each, so the baselines stay as they are.
+const ROWS = ["beginner", "level-1", "level-2", "level-3"].map((level, i) => ({
   level,
   month: "March",
   videos: {

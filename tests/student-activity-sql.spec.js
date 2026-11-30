@@ -71,11 +71,11 @@ async function people(db) {
   await db.exec(`
     insert into auth.users (id, email) values ('${ADMIN_UID}', 'admin@example.test');
     insert into public.admins (user_id) values ('${ADMIN_UID}');
-    insert into public.members (id, password_hash, grade, role, display_name) values
-      ('a-branch', extensions.crypt('pw-1', extensions.gen_salt('bf', 4)), 1, 1, '지사'),
-      ('a-teacher', extensions.crypt('pw-2', extensions.gen_salt('bf', 4)), 2, 2, '김선생'),
-      ('a-kid', extensions.crypt('pw-3', extensions.gen_salt('bf', 4)), 3, 3, 'Kid'),
-      ('a-kid2', extensions.crypt('pw-4', extensions.gen_salt('bf', 4)), 3, 3, 'Kid2');`);
+    insert into public.members (id, password_hash, role, display_name) values
+      ('a-branch', extensions.crypt('pw-1', extensions.gen_salt('bf', 4)), 1, '지사'),
+      ('a-teacher', extensions.crypt('pw-2', extensions.gen_salt('bf', 4)), 2, '김선생'),
+      ('a-kid', extensions.crypt('pw-3', extensions.gen_salt('bf', 4)), 3, 'Kid'),
+      ('a-kid2', extensions.crypt('pw-4', extensions.gen_salt('bf', 4)), 3, 'Kid2');`);
 }
 
 async function tokens(db) {

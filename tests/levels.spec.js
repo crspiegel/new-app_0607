@@ -7,7 +7,9 @@ import vm from "node:vm";
 // Level keys (2026-10-29): the internal key now matches the on-screen name
 // (beginner · level-1 · level-2 · level-3, defined once in video-source.js
 // LEVELS). The old keys "Level 1".."Level 4" (Level 1 = Beginner) survive only
-// as legacy input: old bookmarks and DB rows not yet renamed.
+// as legacy input for old bookmarks. DB rows carry the new keys only
+// (01-rename.sql live 2026-10-31; CHECKs in migration.sql since SQL 2, D37), so
+// the pages read and delete the new key alone (old-key reads removed in SQL 2).
 
 function loadVideoSource() {
   const context = vm.createContext({ URL });
@@ -15,7 +17,7 @@ function loadVideoSource() {
   vm.runInContext(readFileSync(file, "utf8"), context, { filename: file });
   return vm.runInContext(
     `({ LEVELS, levelLabel, levelFromLegacy, levelFromAny, levelThemeClass,
-        levelDbKeys,
+        hasLevelDbKeys: typeof levelDbKeys !== "undefined",
         levelFromQrCode, qrLevelCode, months, bookLayout, bookQrPath,
         bookQrName, coverAssetPath })`,
     context,
@@ -72,10 +74,9 @@ test("levels: one table of keys, labels and QR codes", async ({}, testInfo) => {
   expect(vs.levelFromAny("beginner")).toBe("beginner");
   expect(vs.levelFromAny("foo")).toBeNull();
 
-  // What a DB row of the level may still carry before 01-rename.sql.
-  expect(vs.levelDbKeys("level-1")).toEqual(["level-1", "Level 2"]);
-  expect(vs.levelDbKeys("beginner")).toEqual(["beginner", "Level 1"]);
-  expect(vs.levelDbKeys("Level 1")).toEqual([]);
+  // No more "key or its old twin" helper for DB reads (SQL 2): rows carry
+  // the new key only.
+  expect(vs.hasLevelDbKeys).toBe(false);
 
   // Theme class comes from the key, never from a digit inside it.
   expect(vs.levelThemeClass("beginner")).toBe("level-theme-beginner");
@@ -251,10 +252,10 @@ test("levels: navigation writes the new keys into the hash", async ({
   await expect(page).toHaveURL(/#content\/level-2\/April$/);
 });
 
-// Until supabase/levels/01-rename.sql runs, the live rows still carry the old
-// keys. The teacher site reads both; a row saved under the new key wins over
-// its old copy, whatever order the rows arrive in.
-test("levels: content and backgrounds read old and new keys, new wins", async ({
+// The DB holds the four new keys only (01-rename.sql, then the CHECKs). The
+// teacher site reads rows by their key as stored: an old-key row (which the
+// CHECK no longer allows) is not taken for its new level.
+test("levels: content and backgrounds read the new keys only", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "data only, run once");
@@ -320,16 +321,21 @@ test("levels: content and backgrounds read old and new keys, new wins", async ({
       k.startsWith("Level "),
     ),
     bgLevel3: window.craBg.getBackgroundEntry("level-3", "page1", "").full,
-    bgBeginner: window.craBg.getBackgroundEntry("beginner", "page2", "March")
-      .full,
+    bgBeginner:
+      window.craBg.getBackgroundEntry("beginner", "page2", "March")?.full ??
+      null,
+    beginnerDefault: toolbarButtons("beginner").find((b) => b.slot === "game")
+      .label,
   }));
   expect(result).toEqual({
     level1: "NEW",
-    beginner: "Legacy only",
+    beginner: result.beginnerDefault,
     oldKeyCached: [],
     bgLevel3: "new.png",
-    bgBeginner: "legacy.png",
+    bgBeginner: null,
+    beginnerDefault: expect.any(String),
   });
+  expect(result.beginner).not.toBe("Legacy only");
 });
 
 // Writes always use the new key: the admin's level list and the cover upload
@@ -391,9 +397,9 @@ test("levels: admin writes use the new keys and a fresh cover path", async ({
   ]);
 });
 
-// Deleting a month's background override must remove its old-key twin too —
-// before 01-rename.sql has run it would otherwise come back on the next load.
-test("levels: deleting a background override removes both keys", async ({
+// Deleting a month's background override removes the row of its key only
+// (no old-key twin can exist since 01-rename.sql and the CHECKs).
+test("levels: deleting a background override removes its new-key row", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "data only, run once");
@@ -418,25 +424,35 @@ test("levels: deleting a background override removes both keys", async ({
   await expect(page.locator("#bgDeleteOverride")).toBeVisible();
   await page.locator("#bgDeleteOverride").click();
   await expect.poll(() => deletes.length).toBe(1);
-  expect(deletes[0].level).toMatch(/^in\.\(level-1,"?Level 2"?\)$/);
+  expect(deletes[0].level).toBe("eq.level-1");
   expect(deletes[0].page).toBe("eq.page2");
   expect(deletes[0].month).toBe("eq.March");
 });
 
-// The student page asks for the new key and its old twin in ONE read and
-// prefers the new row; the theme comes from the key.
-test("levels: student page reads old and new keys, new wins", async ({
+// The student page asks for its new key only, in ONE read (PostgREST
+// answers the rows of that key); the theme comes from the key.
+test("levels: student page reads the new key only", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "data only, run once");
   const calls = [];
+  const stored = [
+    { level: "Level 2", videos: {}, labels: { game: "Old title" } },
+    { level: "level-1", videos: {}, labels: { game: "New title" } },
+  ];
   await page.route(/\/rest\/v1\/content_pages/, (route) => {
+    const url = new URL(route.request().url());
     calls.push(decodeURIComponent(route.request().url()));
+    // the server filters level=eq.<key> / level=in.(…) the way PostgREST does
+    const filter = url.searchParams.get("level") || "";
+    const wanted = filter.startsWith("eq.")
+      ? [filter.slice(3)]
+      : filter
+          .replace(/^in\.\(|\)$/g, "")
+          .split(",")
+          .map((v) => v.replace(/^"|"$/g, ""));
     return route.fulfill({
-      json: [
-        { level: "Level 2", videos: {}, labels: { game: "Old title" } },
-        { level: "level-1", videos: {}, labels: { game: "New title" } },
-      ],
+      json: stored.filter((row) => wanted.includes(row.level)),
     });
   });
   await page.route(/\/assets\/covers\//, (route) =>
@@ -452,6 +468,7 @@ test("levels: student page reads old and new keys, new wins", async ({
     "New title",
   );
   expect(calls).toHaveLength(1);
-  expect(calls[0]).toContain('level=in.(level-1,"Level 2")');
+  expect(calls[0]).toContain("level=eq.level-1");
+  expect(calls[0]).not.toContain("Level 2");
   expect(calls[0]).toContain("select=level,videos,labels");
 });

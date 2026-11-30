@@ -101,11 +101,11 @@ async function people(db) {
     insert into auth.users (id, email) values
       ('${ADMIN_UID}', 'admin@example.test'), ('${OTHER_UID}', 'other@example.test');
     insert into public.admins (user_id) values ('${ADMIN_UID}');
-    insert into public.members (id, password_hash, grade, role) values
-      ('b-branch', extensions.crypt('pw-1', extensions.gen_salt('bf')), 1, 1),
-      ('b-teacher', extensions.crypt('pw-2', extensions.gen_salt('bf')), 2, 2),
-      ('b-teacher2', extensions.crypt('pw-4', extensions.gen_salt('bf')), 2, 2),
-      ('b-student', extensions.crypt('pw-3', extensions.gen_salt('bf')), 3, 3);`);
+    insert into public.members (id, password_hash, role) values
+      ('b-branch', extensions.crypt('pw-1', extensions.gen_salt('bf')), 1),
+      ('b-teacher', extensions.crypt('pw-2', extensions.gen_salt('bf')), 2),
+      ('b-teacher2', extensions.crypt('pw-4', extensions.gen_salt('bf')), 2),
+      ('b-student', extensions.crypt('pw-3', extensions.gen_salt('bf')), 3);`);
   const tokenOf = async (id, pw) =>
     (
       await as(

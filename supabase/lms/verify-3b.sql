@@ -2,6 +2,9 @@
 -- LMS Phase 3B — verify-3b.sql  (leaves NO trace: everything is rolled back)
 -- ----------------------------------------------------------------------------
 -- Run AFTER the "LMS (Phase 3B)" block of supabase/migration.sql (D49).
+-- Since SQL 2 (Phase 3.5, 2026-11-28) it checks the schema after the SQL 2
+-- block (members without grade / profile, no verify_member_login): run it
+-- only on a database that ran that block (the 3B-era copy is in git history).
 -- Supabase Dashboard → SQL Editor → New query → paste this whole file →
 -- click once inside the editor (so no text is selected) → Run.
 --
@@ -301,19 +304,19 @@ begin
   insert into public.branches (code, name) values ('zz-v3-a', '검증3지사A') returning id into br_a;
   insert into public.branches (code, name) values ('zz-v3-b', '검증3지사B') returning id into br_b;
 
-  insert into public.members (id, password_hash, grade, role, branch_id, display_name) values
-    ('zz-v3-ba',  extensions.crypt('ba11', extensions.gen_salt('bf')), 1, 1, br_a, 'V3 지사A'),
-    ('zz-v3-bb',  extensions.crypt('bb11', extensions.gen_salt('bf')), 1, 1, br_b, 'V3 지사B'),
-    ('zz-v3-ta1', extensions.crypt('ta11', extensions.gen_salt('bf')), 2, 2, br_a, null),
-    ('zz-v3-ta2', extensions.crypt('ta22', extensions.gen_salt('bf')), 2, 2, br_a, null),
-    ('zz-v3-tb',  extensions.crypt('tb11', extensions.gen_salt('bf')), 2, 2, br_b, null),
-    ('zz-v3-sa1', extensions.crypt('sa11', extensions.gen_salt('bf')), 3, 3, br_a, null),
-    ('zz-v3-sa2', extensions.crypt('sa22', extensions.gen_salt('bf')), 3, 3, br_a, null),
-    ('zz-v3-sb',  extensions.crypt('sb11', extensions.gen_salt('bf')), 3, 3, br_b, null),
-    ('zz-v3-kim', extensions.crypt('kim1', extensions.gen_salt('bf')), 3, 3, br_a, '김 A'),
-    ('zz-v3-kim', extensions.crypt('kim1', extensions.gen_salt('bf')), 3, 3, br_b, '김 B'),
-    ('zz-v3-lk',  extensions.crypt('lk11', extensions.gen_salt('bf')), 3, 3, br_a, null),
-    ('zz-v3-lk2', extensions.crypt('lk22', extensions.gen_salt('bf')), 3, 3, br_a, null);
+  insert into public.members (id, password_hash, role, branch_id, display_name) values
+    ('zz-v3-ba',  extensions.crypt('ba11', extensions.gen_salt('bf')), 1, br_a, 'V3 지사A'),
+    ('zz-v3-bb',  extensions.crypt('bb11', extensions.gen_salt('bf')), 1, br_b, 'V3 지사B'),
+    ('zz-v3-ta1', extensions.crypt('ta11', extensions.gen_salt('bf')), 2, br_a, null),
+    ('zz-v3-ta2', extensions.crypt('ta22', extensions.gen_salt('bf')), 2, br_a, null),
+    ('zz-v3-tb',  extensions.crypt('tb11', extensions.gen_salt('bf')), 2, br_b, null),
+    ('zz-v3-sa1', extensions.crypt('sa11', extensions.gen_salt('bf')), 3, br_a, null),
+    ('zz-v3-sa2', extensions.crypt('sa22', extensions.gen_salt('bf')), 3, br_a, null),
+    ('zz-v3-sb',  extensions.crypt('sb11', extensions.gen_salt('bf')), 3, br_b, null),
+    ('zz-v3-kim', extensions.crypt('kim1', extensions.gen_salt('bf')), 3, br_a, '김 A'),
+    ('zz-v3-kim', extensions.crypt('kim1', extensions.gen_salt('bf')), 3, br_b, '김 B'),
+    ('zz-v3-lk',  extensions.crypt('lk11', extensions.gen_salt('bf')), 3, br_a, null),
+    ('zz-v3-lk2', extensions.crypt('lk22', extensions.gen_salt('bf')), 3, br_a, null);
 
   select m.member_id into m_ba  from public.members m where m.id = 'zz-v3-ba';
   select m.member_id into m_bb  from public.members m where m.id = 'zz-v3-bb';
@@ -351,27 +354,25 @@ begin
     ['schema', 'owner', 'members.id stays NOT NULL', 'q',
      $q$select attnotnull::text from pg_attribute
          where attrelid = 'public.members'::regclass and attname = 'id'$q$, 'true'],
-    ['schema', 'owner', 'members.grade may be NULL (D42: new accounts leave it empty)', 'q',
-     $q$select (not attnotnull)::text from pg_attribute
-         where attrelid = 'public.members'::regclass and attname = 'grade'$q$, 'true'],
+    ['schema', 'owner', 'members.grade and members.profile gone (SQL 2 / 3.5: role replaced grade, D28)', 'q',
+     $q$select count(*)::text from pg_attribute
+         where attrelid = 'public.members'::regclass and attname in ('grade', 'profile')
+           and not attisdropped$q$, '0'],
     ['schema', 'owner', 'old RPCs create_member / update_member / set_member_active gone (D42)', 'q',
      $q$select coalesce(string_agg(p.oid::regprocedure::text, ', '), '(none)') from pg_proc p
          where p.pronamespace = 'public'::regnamespace
            and p.proname in ('create_member', 'update_member', 'set_member_active')$q$, '(none)'],
-    ['schema', 'owner', 'verify_member_login kept (removed in 3.5)', 'q',
+    ['schema', 'owner', 'verify_member_login and lms_probe_headers gone (SQL 2 / 3.5)', 'q',
      $q$select count(*)::text from pg_proc p
-         where p.pronamespace = 'public'::regnamespace and p.proname = 'verify_member_login'$q$, '1'],
+         where p.pronamespace = 'public'::regnamespace
+           and p.proname in ('verify_member_login', 'lms_probe_headers')$q$, '0'],
     ['schema', 'owner', 'triggers on members', 'q',
      $q$select string_agg(t.tgname, ', ' order by t.tgname collate "C") from pg_trigger t
          where t.tgrelid = 'public.members'::regclass and not t.tgisinternal$q$,
      'members_lms_compat, members_lms_end_sessions'],
-    ['schema', 'owner', 'a row with neither role nor grade is refused (no silent role 2)', 's',
+    ['schema', 'owner', 'a row without a role is refused (no silent role 2)', 's',
      format('insert into public.members (id, password_hash, branch_id) values (%L, %L, %L)',
-            'zz-v3-norole', 'x', br_a), 'error 23502'],
-    ['schema', 'owner', 'grade written on a branch account', 's',
-     format('update public.members set grade = 2 where member_id = %L', m_ba), 'ok'],
-    ['schema', 'owner', '… its role stays 1 (grade no longer moves role)', 'q',
-     format('select role::text from public.members where member_id = %L', m_ba), '1']
+            'zz-v3-norole', 'x', br_a), 'error 23502']
   ]);
 
   -- --------------------------------------------- login (as anon) — regression

@@ -9,14 +9,18 @@
 --   • Reads of content are PUBLIC (anon key + RLS allow select).
 --   • WRITES (content, covers, members, settings) require an authenticated
 --     ADMIN (a Supabase Auth user listed in public.admins).
---   • Member (grade 1-3) login is verified server-side by a SECURITY DEFINER
---     RPC, so password hashes never leave the database.
+--   • Member (role 1-3) login is verified server-side by a SECURITY DEFINER
+--     RPC (lms_login), so password hashes never leave the database.
 --   • LMS (block "LMS (Phase 3A)" near the end): branches, roles 1-3, classes,
 --     token sessions (lms_login / lms_session / lms_logout) and RLS through
 --     lms_member().
 --   • LMS (block "LMS (Phase 3B)" after it): primary key members.member_id,
 --     role-based management RPCs (branches, members, classes, unlock, bulk)
 --     for the top admin and LMS roles 1-2; the old admin member RPCs are gone.
+--   • SQL 2 (block "SQL 2 (Phase 3.5)" at the end): the levels CHECKs; the old
+--     login verify_member_login, the probe lms_probe_headers, members.grade
+--     and the live-only members.profile are gone; sequence and function
+--     rights tightened.
 -- ============================================================================
 
 -- pgcrypto → crypt() + gen_salt('bf') for bcrypt password hashing.
@@ -48,12 +52,13 @@ create table if not exists public.content_pages (
 alter table public.content_pages
   add column if not exists labels jsonb not null default '{}'::jsonb;
 
--- Lightweight member accounts (grades 1-3). NOT Supabase Auth users.
--- Password is bcrypt-hashed; the hash is only ever read inside the login RPC.
+-- Lightweight member accounts (roles 1-3, added in the LMS blocks below). NOT
+-- Supabase Auth users. Password is bcrypt-hashed; the hash is only ever read
+-- inside the login RPC. (Until SQL 2 a `grade smallint` 1-3 column stood here;
+-- databases made before keep it until the SQL 2 block drops it.)
 create table if not exists public.members (
   id            text primary key,            -- the login ID
   password_hash text not null,
-  grade         smallint not null check (grade in (1, 2, 3)),
   display_name  text,
   active        boolean not null default true,
   created_at    timestamptz not null default now()
@@ -132,31 +137,11 @@ create policy site_settings_write on public.site_settings
 -- RPCs (members)
 -- ---------------------------------------------------------------------------
 
--- Verify a member login. Returns the grade (1-3) on success, NULL otherwise.
--- Phase 3A: REDEFINED in the "LMS (Phase 3A)" block below (hq accounts only,
--- shares the lms_login throttle). This first definition is replaced there.
--- SECURITY DEFINER → the hash is compared server-side and never returned.
-create or replace function public.verify_member_login(p_id text, p_password text)
-returns smallint
-language plpgsql
-stable
-security definer
--- pgcrypto (crypt) lives in the `extensions` schema on Supabase, so include it
--- in the search_path or crypt()/gen_salt() resolve to "does not exist".
-set search_path = public, extensions
-as $$
-declare
-  v_grade smallint;
-begin
-  select grade into v_grade
-  from public.members
-  where id = p_id
-    and active
-    and password_hash = crypt(p_password, password_hash);
-  return v_grade;  -- NULL when no match
-end;
-$$;
-
+-- The old member login verify_member_login (grade 1-3 or NULL) was defined
+-- here, and again in the "LMS (Phase 3A)" block, until SQL 2 (Phase 3.5,
+-- 2026-11-28). It is gone; the SQL 2 block drops it where it still exists.
+-- Logins go through lms_login (Phase 3A block).
+--
 -- The old admin member RPCs create_member / update_member / set_member_active
 -- were defined here until Phase 3B (2026-11-01, decision D42). They are gone
 -- (not just unused): keeping them here would bring them back on every re-run
@@ -226,8 +211,10 @@ create policy backgrounds_admin_write on storage.objects
 -- ADD-ONLY and safe to re-run. Written when the old member RPCs
 -- (verify_member_login / create_member / update_member / set_member_active),
 -- members.id (pk) and members.grade still worked. Since Phase 3B the old admin
--- RPCs are gone and the pk is member_id (block "LMS (Phase 3B)" below);
--- verify_member_login and grade stay until SQL 2 (Phase 3.5).
+-- RPCs are gone and the pk is member_id (block "LMS (Phase 3B)" below); since
+-- SQL 2 (Phase 3.5, block at the end) verify_member_login and grade are gone
+-- too — this block no longer defines the one or reads the other (the grade
+-- backfill below runs only where the column still exists).
 --
 -- Auth model (spec §4.2 (다')): members are NOT Supabase Auth users. lms_login()
 -- checks the bcrypt hash and returns a random session token ONCE; the browser
@@ -269,7 +256,8 @@ as $$
   select lower(btrim(normalize(p, NFC), E' \t\r\n 　'));
 $$;
 
--- members: new columns next to the old ones (id / grade / pk stay as-is).
+-- members: new columns next to the old ones (id / pk stay as-is; the pk moves
+-- in 3B).
 alter table public.members
   add column if not exists member_id uuid not null default gen_random_uuid();
 alter table public.members
@@ -284,10 +272,11 @@ alter table public.members
 create unique index if not exists members_member_id_key
   on public.members (member_id);
 
--- Old-RPC compatibility: rows written by the old admin member tab
--- (create_member / update_member) get hq + a role (D13 mapping) + a password
--- timestamp. A grade change from the old tab is mirrored into role. A new
--- password also ends every session of that member (a stolen token dies).
+-- Every members write: a row without a branch gets hq, a new password gets a
+-- timestamp and ends every session of that member (a stolen token dies).
+-- (Named for the old admin tab it once served; until SQL 2 it also mapped an
+-- old-style row's grade into role — the column is gone, and a row without a
+-- role is refused by the NOT NULL on role.)
 create or replace function public.lms_members_compat()
 returns trigger
 language plpgsql
@@ -297,13 +286,6 @@ as $$
 begin
   if new.branch_id is null then
     select b.id into new.branch_id from public.branches b where b.code = 'hq';
-  end if;
-  -- Only an old-style row (grade, no role) gets the D13 mapping. Since 3B
-  -- grade may be NULL: a row with neither stays NULL and the NOT NULL on role
-  -- refuses it (it used to become a teacher silently), and a later grade
-  -- change no longer moves role (the old admin tab that wrote grade is gone).
-  if new.role is null and new.grade is not null then
-    new.role := case when new.grade = 3 then 3 else 2 end;
   end if;
   if tg_op = 'UPDATE' then
     if new.password_hash is distinct from old.password_hash then
@@ -321,12 +303,22 @@ create trigger members_lms_compat
   for each row execute function public.lms_members_compat();
 
 -- Backfill existing members (D13): all → hq; grade 1/2 → teacher, 3 → student.
+-- The grade step runs only on a database that still has the column (one made
+-- before SQL 2); there it fills the roles of pre-LMS rows.
 update public.members
    set branch_id = (select b.id from public.branches b where b.code = 'hq')
  where branch_id is null;
-update public.members
-   set role = case when grade = 3 then 3 else 2 end
- where role is null;
+do $$
+begin
+  if exists (select 1 from pg_attribute a
+              where a.attrelid = 'public.members'::regclass
+                and a.attname = 'grade' and not a.attisdropped) then
+    execute 'update public.members
+                set role = case when grade = 3 then 3 else 2 end
+              where role is null';
+  end if;
+end;
+$$;
 alter table public.members alter column branch_id set not null;
 alter table public.members alter column role set not null;
 
@@ -409,8 +401,8 @@ $$;
 
 -- D7e: the ONE place that decides the client IP. First cut trusts only
 -- cf-connecting-ip (set by Cloudflare in front of Supabase); NULL → the IP
--- limit is skipped and only the per-ID limit applies. Patch only this
--- function after the header probe (lms_probe_headers).
+-- limit is skipped and only the per-ID limit applies. The header probe
+-- (lms_probe_headers, 2026-10-29, dropped in SQL 2) confirmed it (D20).
 -- The value must parse as an address (else NULL). IPv6 is keyed by its /64:
 -- one client owns a whole /64 and could otherwise rotate past the limit.
 create or replace function public.lms_client_ip()
@@ -467,7 +459,7 @@ begin
 end;
 $$;
 
--- Lock check shared by lms_login and the old verify_member_login. Takes a
+-- Lock check of lms_login (the old verify_member_login shared it until SQL 2). Takes a
 -- per-ID transaction lock first, so parallel guesses at one ID run one after
 -- another and each sees the failures before it (no burst past the limit).
 -- Returns the seconds left on the longer lock (ID or IP), or NULL.
@@ -767,90 +759,11 @@ as $$
    where token_hash = public.lms_token_hash(public.lms_header_token());
 $$;
 
--- The OLD member login, used by the live client until the 3.2 login ships
--- (removed in SQL 2 / 3.5). Same signature and result (grade or NULL), but:
--- legacy hq accounts only, the same throttle as lms_login (a locked ID or IP
--- gets NULL), and a dummy bcrypt for unknown IDs. Before this it was an
--- unthrottled password check open to anon for every account.
--- Since 3B it also honours the account's own key 'm:<member_id>' (see
--- lms_login): locked → NULL without comparing; a failure counts there too.
-create or replace function public.verify_member_login(p_id text, p_password text)
-returns smallint
-language plpgsql
-volatile
-security definer
-set search_path = public, extensions
-as $$
-declare
-  v_norm   text := coalesce(public.lms_norm_id(p_id), '');
-  v_pw     text := coalesce(p_password, '');
-  v_ip     text := public.lms_client_ip();
-  v_id_key text;
-  v_ip_key text;
-  v_mid    uuid;
-  v_hash   text;
-  v_grade  smallint;
-  v_ok     boolean := false;
-begin
-  v_id_key := 'id:' || left(v_norm, 64);
-  v_ip_key := case when v_ip is null then null else 'ip:' || v_ip end;
-  if public.lms_throttle_wait(v_id_key, v_ip_key) is not null then
-    return null;
-  end if;
-
-  select m.member_id, m.password_hash, m.grade into v_mid, v_hash, v_grade
-    from public.members m
-    join public.branches b on b.id = m.branch_id
-   where m.id = p_id and m.active and b.active and b.code = 'hq';
-  if v_mid is not null and exists (
-       select 1 from public.login_attempts a
-        where a.key = 'm:' || v_mid and a.locked_until > now()) then
-    perform extensions.crypt(v_pw, extensions.gen_salt('bf'));
-    return null;
-  end if;
-  if v_hash is null then
-    perform extensions.crypt(v_pw, extensions.gen_salt('bf'));
-  else
-    begin
-      v_ok := v_hash = extensions.crypt(v_pw, v_hash);
-    exception when others then
-      v_ok := false;
-    end;
-  end if;
-
-  if not v_ok then
-    perform public.lms_note_failure(v_id_key, 5, interval '1 day');
-    perform public.lms_note_failure(v_ip_key, 30, interval '10 minutes');
-    if v_mid is not null then
-      perform public.lms_note_failure('m:' || v_mid, 5, interval '1 day');
-    end if;
-    return null;
-  end if;
-  delete from public.login_attempts where key = 'm:' || v_mid;
-  -- same rule as lms_login: clear only when this is the one account with the ID
-  if (select count(*) from public.members m
-       where public.lms_norm_id(m.id) = v_norm and m.active) = 1 then
-    delete from public.login_attempts where key = v_id_key;
-  end if;
-  return v_grade;
-end;
-$$;
-
--- TEMPORARY (remove in SQL 2 / Phase 3.5): header probe for lms_client_ip().
--- Returns only the caller's own IP-ish headers and whether x-lms-token arrived.
-create or replace function public.lms_probe_headers()
-returns jsonb
-language sql
-stable
-set search_path = ''
-as $$
-  select jsonb_build_object(
-    'x_forwarded_for',  h ->> 'x-forwarded-for',
-    'cf_connecting_ip', h ->> 'cf-connecting-ip',
-    'x_real_ip',        h ->> 'x-real-ip',
-    'has_lms_token',    (h ->> 'x-lms-token') is not null)
-  from (select coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json as h) s;
-$$;
+-- The old member login verify_member_login (hq accounts only, sharing the
+-- lms_login throttle and account keys) and the temporary header probe
+-- lms_probe_headers (for lms_client_ip, D20) were defined here until SQL 2
+-- (Phase 3.5, 2026-11-28). Both are gone; the SQL 2 block drops them where
+-- they still exist.
 
 -- ---------------------------------------------------------------------------
 -- LMS row level security (spec §4.4; LMS roles write through the 3B RPCs)
@@ -929,12 +842,10 @@ revoke execute on function public.lms_note_failure(text, int, interval) from pub
 revoke execute on function public.lms_throttle_wait(text, text) from public, anon, authenticated;
 revoke execute on function public.lms_members_compat() from public, anon, authenticated;
 
--- Public RPCs (D7a/D10c) + the temporary probe.
+-- Public RPCs (D7a/D10c).
 grant execute on function public.lms_login(text, text, uuid) to anon, authenticated;
 grant execute on function public.lms_session() to anon, authenticated;
 grant execute on function public.lms_logout() to anon, authenticated;
-grant execute on function public.lms_probe_headers() to anon, authenticated;
-grant execute on function public.verify_member_login(text, text) to anon, authenticated;  -- old client
 -- Called from RLS policies, so the querying role needs EXECUTE. They only ever
 -- describe the caller's own session.
 grant execute on function public.lms_member() to anon, authenticated;
@@ -958,7 +869,7 @@ notify pgrst, 'reload schema';
 --   exist in two branches.
 -- • D42 the old admin RPCs create_member / update_member / set_member_active
 --   are dropped; members.grade may be NULL (new accounts set role only).
---   verify_member_login and grade go in SQL 2 (3.5).
+--   verify_member_login and grade went in SQL 2 (3.5, block at the end).
 -- • D45 every management RPC is SECURITY DEFINER and takes its caller from the
 --   request: the top admin (Auth JWT → is_admin()) or an LMS member
 --   (x-lms-token → lms_member()). The caller's role and branch override the
@@ -993,8 +904,17 @@ $$;
 -- The old key also kept id NOT NULL — keep it so on every Postgres version.
 alter table public.members alter column id set not null;
 
--- D42: new accounts carry role only.
-alter table public.members alter column grade drop not null;
+-- D42: new accounts carry role only. (Where grade is gone — SQL 2 — there is
+-- nothing left to relax.)
+do $$
+begin
+  if exists (select 1 from pg_attribute a
+              where a.attrelid = 'public.members'::regclass
+                and a.attname = 'grade' and not a.attisdropped) then
+    alter table public.members alter column grade drop not null;
+  end if;
+end;
+$$;
 drop function if exists public.create_member(text, text, smallint, text);
 drop function if exists public.create_member(text, text, smallint, text, jsonb);  -- live-only (D27)
 drop function if exists public.update_member(text, smallint, text);
@@ -2348,6 +2268,8 @@ create index if not exists teacher_resource_downloads_issued_idx
   on public.teacher_resource_downloads (issued_at);
 alter table public.teacher_resource_downloads enable row level security;
 revoke all on public.teacher_resource_downloads from anon, authenticated;
+-- (Its id sequence loses Supabase's default anon / authenticated grants in the
+-- SQL 2 block at the end, D22.)
 
 -- The Edge Function's one DB call (service role only). Who: the caller's
 -- x-lms-token (forwarded by the function; lms_member() checks session,
@@ -3954,6 +3876,152 @@ grant execute on function public.student_activity_detail(uuid, date, date, text,
 
 notify pgrst, 'reload schema';
 -- ==== end Student activity views ====
+
+-- ============================================================================
+-- SQL 2 (Phase 3.5, 2026-11-28, D94) — the LMS clean-up
+-- ----------------------------------------------------------------------------
+-- Safe to re-run. Needs every block above. ONE DO block = one transaction:
+-- every check first, then every change; an error changes nothing. (The live
+-- run is this block with lms_members_compat from the 3A block put first — the
+-- live function still reads grade — after a read-only precheck.)
+--   • D37 the level CHECKs content_pages_level_key / page_backgrounds_level_key,
+--     same names and definition as supabase/levels/01-rename.sql (live since
+--     2026-10-31), added only when missing. A row with another level stops
+--     here: run 01-rename.sql first.
+--   • Dropped: verify_member_login (the old login; the site signs in with
+--     lms_login), lms_probe_headers (the 3A header probe, D20) and
+--     members.grade (role replaced it, D13 / D42; its CHECK goes with it).
+--   • D28 members.profile — a column made by hand on the live project, in no
+--     file: dropped when no row holds data (only NULL / {} / null); with data
+--     it stops here and nothing changes (the owner decides).
+--   • Anything else leaning on these — a view, policy, trigger, index,
+--     constraint, another signature, or a function (any schema but the
+--     system's and extensions') whose body names them — stops here too (no
+--     CASCADE).
+--   • The drops are EXECUTE strings: a line selected on its own in the SQL
+--     Editor is then a syntax error, never a drop without the checks (security
+--     review M1). A 5 s lock_timeout makes a busy members table fail fast
+--     (nothing changed, run again) instead of queueing the LMS behind it (L1).
+--   • D22: anon / authenticated get nothing on the three identity sequences
+--     (teacher_resource_downloads_id_seq still had Supabase's default grants).
+--     Their rows come only from SECURITY DEFINER functions (Edge Function =
+--     service role); no page inserts into those tables.
+--   • D29: PUBLIC loses EXECUTE on lms_member() / lms_my_class_ids() — RLS
+--     helpers the site never calls; anon / authenticated keep their own
+--     grants (the policies need them). Functions the site calls keep their
+--     rights as they are. (The old admin RPCs went in 3B, D42.)
+-- ============================================================================
+do $sql2$
+declare
+  v_grade   int;   -- attnum of members.grade (NULL = already gone)
+  v_profile int;   -- attnum of members.profile (NULL = not there)
+  v_left    text;
+  v_rows    bigint;
+  v_leans   text;
+begin
+  perform set_config('lock_timeout', '5s', true);
+  select a.attnum into v_grade from pg_attribute a
+   where a.attrelid = 'public.members'::regclass and a.attname = 'grade' and not a.attisdropped;
+  select a.attnum into v_profile from pg_attribute a
+   where a.attrelid = 'public.members'::regclass and a.attname = 'profile' and not a.attisdropped;
+
+  -- 1) Checks — nothing has changed yet.
+  select string_agg(format('%s "%s" (%s)', tbl, level, n), ', ' order by tbl, level)
+    into v_left
+    from (select tbl, level, count(*) as n
+            from (select 'content_pages'::text as tbl, level from public.content_pages
+                  union all
+                  select 'page_backgrounds', level from public.page_backgrounds) t
+           where level not in ('beginner', 'level-1', 'level-2', 'level-3')
+           group by tbl, level) x;
+  if v_left is not null then
+    raise exception 'SQL 2 stopped, nothing was changed. Rows with a level other than beginner/level-1/level-2/level-3: % — run supabase/levels/01-rename.sql first', v_left;
+  end if;
+
+  -- profile: a count only, never a value
+  select count(*) into v_rows
+    from public.members x
+   where to_jsonb(x) -> 'profile' is not null
+     and to_jsonb(x) -> 'profile' not in ('null'::jsonb, '{}'::jsonb);
+  if v_rows > 0 then
+    raise exception 'SQL 2 stopped, nothing was changed. members.profile holds data in % row(s) (values not shown) — ask before it is dropped (D28)', v_rows;
+  end if;
+
+  -- Leaning objects: what the catalog records on the two columns and the two
+  -- functions (except each column's own default and own one-column CHECK) …
+  select string_agg(distinct pg_describe_object(d.classid, d.objid, d.objsubid), ', ')
+    into v_leans
+    from pg_depend d
+   where d.deptype in ('n', 'a')
+     and ((d.refclassid = 'pg_class'::regclass
+           and d.refobjid = 'public.members'::regclass
+           and d.refobjsubid in (v_grade, v_profile))
+          or (d.refclassid = 'pg_proc'::regclass
+              and d.refobjid in (select p.oid from pg_proc p
+                                  where p.pronamespace = 'public'::regnamespace
+                                    and p.proname in ('verify_member_login', 'lms_probe_headers'))))
+     and not (d.classid = 'pg_attrdef'::regclass and exists (
+                select 1 from pg_attrdef ad
+                 where ad.oid = d.objid and ad.adrelid = 'public.members'::regclass
+                   and ad.adnum = d.refobjsubid))
+     and not (d.classid = 'pg_constraint'::regclass and exists (
+                select 1 from pg_constraint c
+                 where c.oid = d.objid and c.conrelid = 'public.members'::regclass
+                   and c.contype = 'c' and c.conkey = array[d.refobjsubid]::int2[]));
+  -- … another signature of the two functions, and function bodies naming any
+  -- of the four (plpgsql bodies are not in the catalog's records) — every
+  -- schema but the system's, extension functions left out.
+  select concat_ws(', ', v_leans, string_agg(p.oid::regprocedure::text, ', '
+                                             order by p.oid::regprocedure::text))
+    into v_leans
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname not in ('pg_catalog', 'information_schema')
+     and not exists (select 1 from pg_depend e
+                      where e.classid = 'pg_proc'::regclass and e.objid = p.oid and e.deptype = 'e')
+     and ((n.nspname = 'public'
+           and p.proname in ('verify_member_login', 'lms_probe_headers')
+           and p.oid not in (coalesce(to_regprocedure('public.verify_member_login(text, text)')::oid, 0),
+                             coalesce(to_regprocedure('public.lms_probe_headers()')::oid, 0)))
+          or (not (n.nspname = 'public' and p.proname in ('verify_member_login', 'lms_probe_headers'))
+              and p.prosrc ~* '\mgrade\M|verify_member_login|lms_probe_headers|\mprofile\M'));
+  if nullif(v_leans, '') is not null then
+    raise exception 'SQL 2 stopped, nothing was changed. Objects lean on members.grade / members.profile / verify_member_login / lms_probe_headers: %', v_leans;
+  end if;
+
+  -- 2) Changes.
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.content_pages'::regclass
+                    and conname = 'content_pages_level_key') then
+    alter table public.content_pages add constraint content_pages_level_key
+      check (level in ('beginner', 'level-1', 'level-2', 'level-3'));
+  end if;
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.page_backgrounds'::regclass
+                    and conname = 'page_backgrounds_level_key') then
+    alter table public.page_backgrounds add constraint page_backgrounds_level_key
+      check (level in ('beginner', 'level-1', 'level-2', 'level-3'));
+  end if;
+
+  execute 'drop function if exists public.verify_member_login(text, text)';
+  execute 'drop function if exists public.lms_probe_headers()';
+  execute 'alter table public.members drop column if exists grade';
+  execute 'alter table public.members drop column if exists profile';  -- no data (checked above)
+
+  revoke all on sequence public.board_categories_id_seq, public.student_activity_id_seq,
+                         public.teacher_resource_downloads_id_seq
+    from anon, authenticated;
+
+  revoke execute on function public.lms_member() from public;
+  revoke execute on function public.lms_my_class_ids() from public;
+  grant execute on function public.lms_member() to anon, authenticated;
+  grant execute on function public.lms_my_class_ids() to anon, authenticated;
+
+  -- Make PostgREST (the REST API) forget the dropped functions right away.
+  perform pg_notify('pgrst', 'reload schema');
+end
+$sql2$;
+-- ==== end SQL 2 (Phase 3.5) ====
 
 -- ============================================================================
 -- AFTER running the above: register your first admin.
