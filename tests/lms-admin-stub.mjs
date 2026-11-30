@@ -713,7 +713,10 @@ export async function stubLms(
       videos: videos.length,
       completed: videos.filter((r) => r.completed === true).length,
       watched_sec: sum(
-        videos.filter((r) => ["vimeo", "youtube"].includes(r.video_kind)),
+        // our player's rows (D95: + bunny), as migration.sql
+        videos.filter((r) =>
+          ["vimeo", "youtube", "bunny"].includes(r.video_kind),
+        ),
         "played_sec",
       ),
       games: rows.filter((r) => r.kind === "game").length,

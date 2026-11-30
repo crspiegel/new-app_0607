@@ -14,7 +14,8 @@
    bookSlotKeys, bookToolbarButtons, bookQrPath, bookQrName, bookTitle,
    COVER_EXT, coverAssetPath, YT_ID_RE,
    GAME_HOSTS, isGameUrl, setExtraGameHosts, parseVideoSource,
-   publisherVimeoId, disableYouTubeCaptions */
+   publisherVimeoId, disableYouTubeCaptions,
+   BUNNY_ORIGIN, BUNNY_ALLOW, bunnyVideo, bunnyFrameSrc, bunnyPlayer */
 
 const months = [
   "March",
@@ -386,8 +387,9 @@ const YT_ID_RE =
   /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
 
 // Classify a stored video value. Returns null for an empty slot (no sample
-// fallback — empty means "not ready yet", handled in openSlot). YouTube URLs
-// resolve to { kind: "youtube", id }; a game host (GAME_HOSTS) to
+// fallback — empty means "not ready yet", handled in openSlot). A Bunny
+// Stream address (bunnyVideo) resolves to { kind: "bunny", library, id };
+// YouTube URLs to { kind: "youtube", id }; a game host (GAME_HOSTS) to
 // { kind: "game", url }; a web page on any other host resolves to
 // { kind: "page", url }; everything else stays Vimeo (a numeric id or a full
 // Vimeo URL).
@@ -398,6 +400,8 @@ function parseVideoSource(source, { publisher } = {}) {
   if (!source) return null;
   const str = String(source).trim();
   if (!str) return null;
+  const bunny = bunnyVideo(str);
+  if (bunny) return { kind: "bunny", ...bunny };
   const yt = str.match(YT_ID_RE);
   if (yt) return { kind: "youtube", id: yt[1] };
   if (/^\d+$/.test(str)) return { kind: "vimeo", id: Number(str) };
@@ -456,4 +460,152 @@ function disableYouTubeCaptions(yt) {
   } catch {
     /* player may not be ready yet, or the API changed */
   }
+}
+
+/* ---- Bunny Stream (D95, 2026-11-30) ----------------------------------------
+   A Bunny address — host player.mediadelivery.net or the older
+   iframe.mediadelivery.net, path /embed/<library>/<video> or /play/<same>
+   (a numeric library id and a video UUID; query and hash are ignored) —
+   always plays as BUNNY_ORIGIN/embed/<library>/<video> in an iframe
+   (bunnyFrameSrc). Any other mediadelivery address stays a framed page
+   (kind "page"). The teacher site drives it from our player shell like
+   Vimeo, the QR page like its Vimeo (bunnyPlayer). */
+const BUNNY_ORIGIN = "https://player.mediadelivery.net";
+const BUNNY_HOSTS = ["player.mediadelivery.net", "iframe.mediadelivery.net"];
+const BUNNY_PATH_RE =
+  /^\/(?:embed|play)\/(\d{1,12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+// The iframe's permissions on both pages: autoplay (our play() right after
+// the tap), fullscreen (Bunny's own full screen and iOS's video full
+// screen), picture-in-picture, encrypted-media (Bunny's DRM, should the
+// library turn it on) — Bunny's own embed code asks for the same.
+const BUNNY_ALLOW = "autoplay; fullscreen; picture-in-picture; encrypted-media";
+
+// { library, id } of a Bunny address (the id in lower case), else null.
+function bunnyVideo(str) {
+  let url;
+  try {
+    url = new URL(String(str || "").trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (!BUNNY_HOSTS.includes(url.hostname.toLowerCase())) return null;
+  const match = url.pathname.match(BUNNY_PATH_RE);
+  return match ? { library: match[1], id: match[2].toLowerCase() } : null;
+}
+
+// The iframe address. playsinline false = iOS plays the video in its own
+// real full screen (the QR page on an iPhone); disableIosPlayer=false keeps
+// that iOS player allowed. Both are always written, since an embed's value
+// overrides whatever the Bunny library is set to.
+function bunnyFrameSrc({ library, id }, { playsinline }) {
+  const inline = playsinline ? "true" : "false";
+  return `${BUNNY_ORIGIN}/embed/${library}/${id}?playsinline=${inline}&disableIosPlayer=false`;
+}
+
+/* The Bunny embed speaks the open player.js message format (context
+   "player.js", version "0.0.11" — github.com/embedly/player.js, SPEC.rst):
+   a method goes in as the JSON string {context, version, method, value,
+   listener}; an event comes back as {context, version, event, value,
+   listener}, only for the listeners that asked; the player sends "ready"
+   once it takes methods (unasked, and again when asked with
+   addEventListener "ready"). Bunny's own values (real player, D95-2
+   2026-11-30): timeupdate {seconds, duration} about every 0.27 s, progress
+   {percent 0..100, seconds, duration}. This is the part of it the two pages use,
+   written here instead of loading that library (D95c): a message counts
+   only when it comes from THIS iframe's window AND from BUNNY_ORIGIN;
+   methods wait for "ready"; destroy() stops listening (the library keeps a
+   window listener per player for good). Call it before the iframe is in
+   the page, so nothing it sends is missed. Methods return a resolved
+   promise, like the Vimeo SDK's. */
+const PLAYERJS = { context: "player.js", version: "0.0.11" };
+
+function bunnyPlayer(frame) {
+  let ready = false;
+  let dead = false;
+  let seq = 0;
+  const queue = []; // methods sent before "ready"
+  // plain lookups (no Object.prototype names such as "__proto__")
+  const handlers = Object.create(null); // event → [fn]
+  const ids = Object.create(null); // event → our listener id for it
+  const post = (message) => {
+    try {
+      frame.contentWindow.postMessage(
+        JSON.stringify({ ...PLAYERJS, ...message }),
+        BUNNY_ORIGIN,
+      );
+    } catch {
+      /* the frame is gone */
+    }
+  };
+  const send = (message) => {
+    if (!dead) {
+      if (ready) post(message);
+      else queue.push(message);
+    }
+    return Promise.resolve();
+  };
+  const fire = (event, value) =>
+    (handlers[event] || []).slice().forEach((fn) => fn(value));
+  const receive = (event) => {
+    if (dead || event.source !== frame.contentWindow) return;
+    if (event.origin !== BUNNY_ORIGIN) return;
+    let data = event.data;
+    if (typeof data === "string") {
+      try {
+        data = JSON.parse(data);
+      } catch {
+        return;
+      }
+    }
+    if (!data || typeof data !== "object" || data.context !== "player.js") {
+      return;
+    }
+    if (data.event === "ready") {
+      if (ready) return;
+      ready = true;
+      queue.splice(0).forEach(post);
+      fire("ready", data.value);
+      return;
+    }
+    if (ids[data.event] && data.listener === ids[data.event]) {
+      fire(data.event, data.value);
+    }
+  };
+  window.addEventListener("message", receive);
+  // A player that was ready before we listened sends "ready" again.
+  frame.addEventListener("load", () => {
+    if (!dead && !ready) {
+      post({
+        method: "addEventListener",
+        value: "ready",
+        listener: "cra-ready",
+      });
+    }
+  });
+  return {
+    on(event, fn) {
+      (handlers[event] = handlers[event] || []).push(fn);
+      if (event === "ready" || ids[event]) return;
+      seq += 1;
+      ids[event] = `cra-${event}-${seq}`;
+      send({ method: "addEventListener", value: event, listener: ids[event] });
+    },
+    play: () => send({ method: "play" }),
+    pause: () => send({ method: "pause" }),
+    setCurrentTime: (seconds) =>
+      send({ method: "setCurrentTime", value: seconds }),
+    // our 0..1 → the format's 0..100
+    setVolume: (volume) =>
+      send({
+        method: "setVolume",
+        value: Math.round(Math.max(0, Math.min(1, volume)) * 100),
+      }),
+    destroy() {
+      dead = true;
+      queue.length = 0;
+      window.removeEventListener("message", receive);
+      return Promise.resolve();
+    },
+  };
 }

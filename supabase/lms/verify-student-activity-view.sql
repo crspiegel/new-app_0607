@@ -74,12 +74,13 @@ rows_ (no, area, check_name, expected, actual) as (
        concat_ws(' ',
          case when (select src from fn_state where no = 2) ~ 'p_from::timestamp at time zone ''Asia/Seoul''' then 'list' end,
          case when (select src from fn_state where no = 3) ~ 'p_from::timestamp at time zone ''Asia/Seoul''' then 'detail' end)),
-  (11, 'rpc', 'watched time = vimeo / youtube played seconds only (no framed page)', 'list detail',
+  -- (D95, 2026-11-30: + bunny — Bunny Stream plays in our player too)
+  (11, 'rpc', 'watched time = vimeo / youtube / bunny played seconds only (no framed page)', 'list detail',
        concat_ws(' ',
          case when (select src from fn_state where no = 2)
-                   ~ 'sum\(x\.played_sec\) filter \(\s+where x\.kind = ''video'' and x\.video_kind in \(''vimeo'', ''youtube''\)\)' then 'list' end,
+                   ~ 'sum\(x\.played_sec\) filter \(\s+where x\.kind = ''video'' and x\.video_kind in \(''vimeo'', ''youtube'', ''bunny''\)\)' then 'list' end,
          case when (select src from fn_state where no = 3)
-                   ~ 'sum\(x\.played_sec\) filter \(\s+where x\.kind = ''video'' and x\.video_kind in \(''vimeo'', ''youtube''\)\)' then 'detail' end)),
+                   ~ 'sum\(x\.played_sec\) filter \(\s+where x\.kind = ''video'' and x\.video_kind in \(''vimeo'', ''youtube'', ''bunny''\)\)' then 'detail' end)),
   (12, 'table', 'the log itself: still no direct access for anon / authenticated, no policies',
        'anon=none authenticated=none policies=0',
        case when to_regclass('public.student_activity') is null then 'MISSING' else

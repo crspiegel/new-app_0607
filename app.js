@@ -1008,13 +1008,12 @@ function openVideoPlayer(label, source, slot = null) {
   activityOpen("video", {
     slot,
     label,
-    videoKind:
-      parsed.kind === "youtube" || parsed.kind === "vimeo"
-        ? parsed.kind
-        : "page",
+    videoKind: PLAYER_KINDS.includes(parsed.kind) ? parsed.kind : "page",
   });
   if (parsed.kind === "youtube") {
     mountYouTube(parsed.id);
+  } else if (parsed.kind === "bunny") {
+    mountBunny(parsed);
   } else if (parsed.kind === "page" || parsed.kind === "game") {
     // "game" never reaches here from openSlot (it opens the game modal);
     // a direct caller still gets the page framed rather than a Vimeo error.
@@ -1088,6 +1087,80 @@ function mountVimeo(parsed) {
   });
   player.setLoop(vpLoopOn).catch(() => {});
   player.play().catch(() => {});
+}
+
+// Mount a Bunny Stream video (D95) in our shell, like Vimeo: Bunny's own
+// controls sit under our click layer, our control bar drives it through
+// player.js messages (bunnyPlayer, video-source.js — no library file, no
+// CDN). playsinline=true: it plays inside this window (our ⛶ = the card's
+// full screen). Loop as for YouTube: from the start on "ended". Checked on
+// the real player (D95-2, 2026-11-30): ready, every button, ended, loop. Should
+// Bunny's player never answer (no "ready" in BUNNY_READY_MS), our layer and
+// bar step aside (.vp-external) so its own controls can be used.
+const BUNNY_READY_MS = 10000;
+
+function mountBunny(parsed) {
+  vpFrame.innerHTML = "";
+  const frame = document.createElement("iframe");
+  frame.src = bunnyFrameSrc(parsed, { playsinline: true });
+  frame.title = vpTitle ? vpTitle.textContent : "";
+  frame.allow = BUNNY_ALLOW;
+  frame.allowFullscreen = true;
+  const player = bunnyPlayer(frame); // listening before the frame loads
+  vpFrame.appendChild(frame);
+  let fallback = window.setTimeout(() => {
+    fallback = null;
+    videoPlayerCard.classList.add("vp-external");
+  }, BUNNY_READY_MS);
+  player.on("ready", () => {
+    if (fallback) window.clearTimeout(fallback);
+    fallback = null;
+  });
+  // The length comes with every timeupdate (Bunny answers getDuration 0
+  // until the video has loaded — seen D95-2, so it is not asked).
+  player.on("timeupdate", (data) => {
+    const seconds = Number(data && data.seconds) || 0;
+    const duration = Number(data && data.duration) || vpDuration;
+    activitySample(seconds, duration); // D90
+    vpDuration = duration;
+    if (!vpDragging) {
+      vpCurrentSeconds = seconds;
+      if (duration > 0) setVpProgress((seconds / duration) * 100);
+      setVpTimes(seconds, duration);
+    }
+  });
+  // Bunny's percent is 0..100 (not the player.js spec's 0..1 — D95-2)
+  player.on("progress", (data) => {
+    setVpBuffer(Number(data && data.percent) || 0);
+  });
+  player.on("play", () => {
+    setVpPlaying(true);
+    setVpEnded(false);
+  });
+  player.on("pause", () => setVpPlaying(false));
+  player.on("ended", () => {
+    if (vpLoopOn) {
+      player.setCurrentTime(0);
+      player.play();
+    } else {
+      setVpPlaying(false);
+      setVpEnded(true);
+    }
+  });
+  player.setVolume(vpVolumeLevel);
+  player.play();
+  activePlayer = {
+    play: player.play,
+    pause: player.pause,
+    setCurrentTime: player.setCurrentTime,
+    setVolume: player.setVolume,
+    setLoop: () => Promise.resolve(), // vpLoopOn is read on "ended"
+    destroy: () => {
+      if (fallback) window.clearTimeout(fallback);
+      fallback = null;
+      return player.destroy();
+    },
+  };
 }
 
 // Lazy-load the YouTube IFrame API once; resolves when window.YT is ready.
@@ -1643,7 +1716,7 @@ if (gameModal) {
    (student_activity_save): every 30 s while it is open, when it closes (any
    way — [닫기], the backdrop, Esc, Back, another screen or address, D88 /
    D89, Log out) and when the page is hidden or left (fetch keepalive, which
-   outlives the page). Vimeo / YouTube in our player: the seconds really
+   outlives the page). Vimeo / YouTube / Bunny (D95) in our player: the seconds really
    played = the position's forward steps that keep pace with the clock (a
    pause adds nothing, a skip forward is too fast to count, a replay counts
    again), the length and the furthest point played. A game or a framed
@@ -1655,6 +1728,9 @@ if (gameModal) {
    (play.js) logs nothing. */
 const ACTIVITY_SAVE_MS = 30000;
 const ACTIVITY_SCREEN_MAX = 7200; // a game / framed page: 2 h per window
+// Video kinds in our own player (played seconds); every other video is a
+// framed page ("page", seconds on screen). D95: + Bunny Stream.
+const PLAYER_KINDS = ["vimeo", "youtube", "bunny"];
 let activity = null; // the open window's record, or null
 
 function activityWanted() {
@@ -1692,14 +1768,13 @@ function activityBook(level, slot) {
 }
 
 // kind "video" | "game"; info { slot, label, videoKind: "vimeo" | "youtube"
-// | "page" } (videos only).
+// | "bunny" | "page" } (videos only).
 function activityOpen(kind, { slot = null, label = "", videoKind = null }) {
   activityClose(); // a row still open (not expected): finish it first
   if (!activityWanted()) return;
   const now = window.performance.now();
   const rec = {
-    measure:
-      videoKind === "vimeo" || videoKind === "youtube" ? "play" : "screen",
+    measure: PLAYER_KINDS.includes(videoKind) ? "play" : "screen",
     token: lmsToken,
     id: null,
     played: 0,
@@ -1739,7 +1814,8 @@ function activityOpen(kind, { slot = null, label = "", videoKind = null }) {
   rec.timer = window.setInterval(() => activitySave(rec), ACTIVITY_SAVE_MS);
 }
 
-// A position report from our player (Vimeo timeupdate / the YouTube poll).
+// A position report from our player (Vimeo / Bunny timeupdate, the YouTube
+// poll).
 function activitySample(position, duration) {
   const rec = activity;
   if (!rec || rec.measure !== "play") return;
@@ -3283,11 +3359,11 @@ function openSlotEditor(slot) {
   if (label)
     label.textContent = isGame
       ? "게임 URL (사용자 화면에서 모달창으로 열림)"
-      : "영상 URL (Vimeo 또는 YouTube) 또는 게임 URL";
+      : "영상 URL (Vimeo · YouTube · Bunny) 또는 게임 URL"; // D95-2: + Bunny
   if (adminSlotInput)
     adminSlotInput.placeholder = isGame
       ? "https://... (게임 페이지 주소)"
-      : "https://vimeo.com/123456789  또는  https://youtu.be/abc123XYZ45";
+      : "vimeo.com/… · youtu.be/… · mediadelivery.net/…"; // fits the box
   if (adminSlotInput) adminSlotInput.value = url || "";
   // Toolbar slots get the name editor + per-field apply-to-level checkboxes;
   // weekday slots keep the URL-only modal. The name input holds only the

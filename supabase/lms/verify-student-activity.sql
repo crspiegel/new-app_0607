@@ -142,7 +142,8 @@ rows_ (no, area, check_name, expected, actual) as (
                   where d.classid = 'pg_rewrite'::regclass
                     and d.refobjid = (select oid from t)
                     and rw.ev_class <> d.refobjid), 'none')),
-  (15, 'table', 'value rules: kind (4), book 1/2, video kind (3), seconds 0..6 h',
+  -- (D95, 2026-11-30: video kind + bunny)
+  (15, 'table', 'value rules: kind (4), book 1/2, video kind (4), seconds 0..6 h',
        'kind book video_kind seconds',
        concat_ws(' ',
          case when exists (select 1 from pg_constraint c
@@ -155,7 +156,7 @@ rows_ (no, area, check_name, expected, actual) as (
               then 'book' end,
          case when exists (select 1 from pg_constraint c
                             where c.conrelid = (select oid from t) and c.contype = 'c'
-                              and pg_get_constraintdef(c.oid) ~ 'video_kind = ANY .*vimeo.*youtube.*page')
+                              and pg_get_constraintdef(c.oid) ~ 'video_kind = ANY .*vimeo.*youtube.*page.*bunny')
               then 'video_kind' end,
          case when (select count(*) from pg_constraint c
                      where c.conrelid = (select oid from t) and c.contype = 'c'

@@ -3409,11 +3409,13 @@ create table if not exists public.student_activity (
   book         smallint check (book in (1, 2)),
   slot         text,
   label        text,
-  video_kind   text check (video_kind in ('vimeo', 'youtube', 'page')),
+  -- (D95: + 'bunny' — Bunny Stream in our player, like vimeo / youtube)
+  video_kind   text check (video_kind in ('vimeo', 'youtube', 'page', 'bunny')),
   started_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
-  -- Vimeo / YouTube in our player: seconds really played (pauses and skips
-  -- forward left out, replays counted), the length, the furthest point played
+  -- Vimeo / YouTube / Bunny in our player: seconds really played (pauses and
+  -- skips forward left out, replays counted), the length, the furthest
+  -- point played
   played_sec   int check (played_sec >= 0 and played_sec <= 21600),
   duration_sec int check (duration_sec >= 0 and duration_sec <= 21600),
   max_pos_sec  int check (max_pos_sec >= 0 and max_pos_sec <= 21600),
@@ -3432,6 +3434,33 @@ create index if not exists student_activity_started_idx
 alter table public.student_activity enable row level security;
 revoke all on public.student_activity from anon, authenticated;
 revoke all on sequence public.student_activity_id_seq from anon, authenticated;
+
+-- D95 (2026-11-30): the video kind 'bunny'. A table made before D95 keeps
+-- the old CHECK (create table if not exists leaves it alone): replaced here
+-- under the same name (student_activity_video_kind_check) unless it is
+-- exactly the rule above — re-run: nothing. Every row passes (the old rule
+-- is a subset). A 5 s lock_timeout while it waits for the table: a busy log
+-- fails fast (nothing changed, run again) instead of holding the students'
+-- log writes behind it; the setting is put back right after.
+do $d95$
+declare
+  v_wait text := current_setting('lock_timeout');
+begin
+  if not exists (select 1 from pg_constraint c
+                  where c.conrelid = 'public.student_activity'::regclass
+                    and c.conname = 'student_activity_video_kind_check'
+                    and pg_get_constraintdef(c.oid)
+                        = 'CHECK ((video_kind = ANY (ARRAY[''vimeo''::text, ''youtube''::text, ''page''::text, ''bunny''::text])))') then
+    perform set_config('lock_timeout', '5s', true);
+    alter table public.student_activity
+      drop constraint if exists student_activity_video_kind_check;
+    alter table public.student_activity
+      add constraint student_activity_video_kind_check
+      check (video_kind in ('vimeo', 'youtube', 'page', 'bunny'));
+    perform set_config('lock_timeout', v_wait, true);
+  end if;
+end
+$d95$;
 
 -- Room left under the per-student cap: 200 rows a KST day, then nothing
 -- more is written that day (no error). Internal.
@@ -3491,8 +3520,8 @@ $$;
 
 -- A video or game window opened by the signed-in student: one row, its id
 -- back (the page then saves its seconds with student_activity_save). Video
--- kinds: 'vimeo' / 'youtube' (our player — played seconds) or 'page' (a
--- framed video page — seconds on screen); a game has none. NULL — nothing
+-- kinds: 'vimeo' / 'youtube' / 'bunny' (our player — played seconds, D95) or
+-- 'page' (a framed video page — seconds on screen); a game has none. NULL — nothing
 -- written — for anyone else, a value outside the site's own (levels, months,
 -- book 1/2, a slot key) or the day's 200 rows.
 create or replace function public.student_activity_start(
@@ -3522,7 +3551,7 @@ begin
      or coalesce(p_slot !~ '^[A-Za-z0-9-]{1,20}$', false)
      -- (in brackets: an IF condition otherwise ends at the CASE's first THEN)
      or (case when p_kind = 'video'
-              then coalesce(p_video_kind not in ('vimeo', 'youtube', 'page'), true)
+              then coalesce(p_video_kind not in ('vimeo', 'youtube', 'page', 'bunny'), true)
               else p_video_kind is not null end) then
     return null;
   end if;
@@ -3536,7 +3565,7 @@ begin
           played_sec, visible_sec)
   values (v_member, p_kind, p_level, p_month, p_book, p_slot,
           nullif(left(btrim(p_label), 120), ''), p_video_kind,
-          case when p_video_kind in ('vimeo', 'youtube') then 0 end,
+          case when p_video_kind in ('vimeo', 'youtube', 'bunny') then 0 end,
           case when p_kind = 'game' or p_video_kind = 'page' then 0 end)
   returning id into v_id;
   return v_id;
@@ -3546,7 +3575,7 @@ $$;
 -- The seconds of an open window (the page saves every 30 s, at close and
 -- when the page is left — D90-4, D90-6). Only the caller's own video / game
 -- rows; a value only grows (the larger one is kept); a missing or negative
--- value changes nothing. Vimeo / YouTube rows: played (≤ the seconds since
+-- value changes nothing. Vimeo / YouTube / Bunny rows: played (≤ the seconds since
 -- the row started + 10), length and furthest point (≤ 6 h). Game and framed
 -- page rows: seconds on screen (≤ the seconds since the start + 10, ≤ 2 h
 -- per window, D90-6). Anything else: nothing, no error.
@@ -3582,7 +3611,7 @@ begin
     return;
   end if;
   v_elapsed := floor(extract(epoch from now() - r.started_at)) + 10;
-  if r.video_kind in ('vimeo', 'youtube') then
+  if r.video_kind in ('vimeo', 'youtube', 'bunny') then
     update public.student_activity a
        set played_sec   = greatest(a.played_sec,
                             case when p_played_sec >= 0
@@ -3631,7 +3660,7 @@ notify pgrst, 'reload schema';
 -- answer — never an error that would tell it exists. The counting is done
 -- here (D91-4), the browser gets one row per student: opened videos = video
 -- rows (every kind), watched to the end = completed rows, watched time = the
--- played seconds of our player's rows (vimeo / youtube — a framed publisher
+-- played seconds of our player's rows (vimeo / youtube / bunny — a framed publisher
 -- page has no player, its seconds on screen are not watching), games = game
 -- rows (+ their seconds on screen). Days and periods are KST calendar days.
 -- ============================================================================
@@ -3753,7 +3782,7 @@ begin
                count(*) filter (where x.kind = 'video')::int as videos,
                count(*) filter (where x.kind = 'video' and x.completed)::int as completed,
                coalesce(sum(x.played_sec) filter (
-                 where x.kind = 'video' and x.video_kind in ('vimeo', 'youtube')), 0)::int as watched_sec,
+                 where x.kind = 'video' and x.video_kind in ('vimeo', 'youtube', 'bunny')), 0)::int as watched_sec,
                count(*) filter (where x.kind = 'game')::int as games,
                coalesce(sum(x.visible_sec) filter (where x.kind = 'game'), 0)::int as game_sec
           from public.student_activity x
@@ -3829,7 +3858,7 @@ begin
            'videos', count(*) filter (where x.kind = 'video'),
            'completed', count(*) filter (where x.kind = 'video' and x.completed),
            'watched_sec', coalesce(sum(x.played_sec) filter (
-                            where x.kind = 'video' and x.video_kind in ('vimeo', 'youtube')), 0),
+                            where x.kind = 'video' and x.video_kind in ('vimeo', 'youtube', 'bunny')), 0),
            'games', count(*) filter (where x.kind = 'game'),
            'game_sec', coalesce(sum(x.visible_sec) filter (where x.kind = 'game'), 0))
     into v_summary

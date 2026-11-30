@@ -41,6 +41,11 @@ const videoSourceGlobals = {
   isExternalVideoPage: "readonly",
   publisherVimeoId: "readonly",
   disableYouTubeCaptions: "readonly",
+  BUNNY_ORIGIN: "readonly",
+  BUNNY_ALLOW: "readonly",
+  bunnyVideo: "readonly",
+  bunnyFrameSrc: "readonly",
+  bunnyPlayer: "readonly",
 };
 
 // Top-level names declared by board-view.js (shared DOM builders, loaded
@@ -62,6 +67,8 @@ export default [
       sourceType: "script",
       globals: {
         URL: "readonly",
+        // only inside bunnyPlayer (D95) — nothing at the top level
+        window: "readonly",
       },
     },
     rules: {

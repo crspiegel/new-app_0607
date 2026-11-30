@@ -85,7 +85,7 @@ const playState = {
   row: null, // { videos, labels } or null when the month has no row
   slot: "", // the slot on the player (overlay open)
   playback: null, // resolvePlayback() result for the current slot
-  player: null, // { play, pause, destroy } for YouTube / Vimeo SDK players
+  player: null, // { play, pause, destroy } for YouTube / Vimeo / Bunny players
   paused: false,
   // Our tap layer only goes over a player once it has actually played: if a
   // mobile browser blocked autoplay, the first tap must reach the player's
@@ -227,6 +227,9 @@ function resolvePlayback(url, kind, strategy = PUBLISHER_STRATEGY) {
   // A game URL in a video (weekday) slot: same as the toolbar game slot.
   if (parsed.kind === "game") return { type: "game", url: parsed.url };
   if (parsed.kind === "youtube") return { type: "youtube", id: parsed.id };
+  if (parsed.kind === "bunny") {
+    return { type: "bunny", library: parsed.library, id: parsed.id };
+  }
   if (parsed.kind === "vimeo") {
     if (parsed.id != null) return { type: "vimeo", id: parsed.id };
     const link = vimeoLink(parsed.url);
@@ -339,11 +342,12 @@ function syncControls() {
     type === "frame" &&
     (state === "ready" || state === "playing")
   );
-  // iPhone + Vimeo: iOS's own full screen replaces ours (see noFullscreenApi).
+  // iPhone + Vimeo / Bunny: iOS's own full screen replaces ours (see
+  // noFullscreenApi).
   playFullscreen.hidden = !(
     (state === "playing" || state === "ended") &&
     !playState.fullscreen &&
-    !(type === "vimeo" && noFullscreenApi())
+    !((type === "vimeo" || type === "bunny") && noFullscreenApi())
   );
   playFullscreenExit.hidden = !playState.fullscreen;
   // Full screen has its own ✕ on the stage.
@@ -545,6 +549,32 @@ function mountVimeo(playback) {
     });
 }
 
+// A Bunny Stream video (D95) plays like Vimeo: our own iframe
+// (player.mediadelivery.net/embed), play / pause / ended through player.js
+// messages (bunnyPlayer, video-source.js — no library file, no CDN, nothing
+// to wait for), our tap layer once it has played. Where the page has no
+// Fullscreen API (iPhone) playsinline=false: iOS plays it in its own real
+// full screen (disableIosPlayer=false keeps that player allowed) and our ⛶
+// stays hidden; elsewhere our ⛶ puts the stage in full screen.
+function mountBunny(playback) {
+  const frame = document.createElement("iframe");
+  frame.src = bunnyFrameSrc(playback, { playsinline: !noFullscreenApi() });
+  frame.title = playTitle.textContent;
+  frame.allow = BUNNY_ALLOW;
+  frame.allowFullscreen = true;
+  const player = bunnyPlayer(frame); // listening before the frame loads
+  playFrame.appendChild(frame);
+  player.on("play", () => setPaused(false));
+  player.on("pause", () => setPaused(true));
+  player.on("ended", showEnded);
+  player.play();
+  playState.player = {
+    play: () => player.play(),
+    pause: () => player.pause(),
+    destroy: () => player.destroy(),
+  };
+}
+
 // Runs inside a tap handler, so mobile browsers count it as a user gesture.
 function startPlayback() {
   const playback = playState.playback;
@@ -554,6 +584,7 @@ function startPlayback() {
   setOverlayState("playing");
   if (playback.type === "frame") mountFrame(playback.url);
   else if (playback.type === "youtube") mountYouTube(playback.id);
+  else if (playback.type === "bunny") mountBunny(playback);
   else mountVimeo(playback);
 }
 
