@@ -813,6 +813,12 @@ display:flex; flex-direction:column; justify-content:center}` so content fills +
   확인(2026-07-22). **권장: Git Bash heredoc 사용** — `git commit -F - <<'MSG' … MSG` 형식은
   `@` 오염이 없고 한국어·특수문자도 안전. PowerShell 5.1에서 멀티라인 커밋이 꼭 필요하면
   `git commit -F <tempfile>` (Bash `echo … > tmp && git commit -F tmp`)을 쓸 것.
+- **전체 qa에서 `page.goto` "load" 30초 시간 초과가 무더기로 나면 코드보다 환경 먼저**(`2026-11-30` D95): 1차 qa 25.6분·32건 실패 →
+  같은 코드 재실행 5.8분·실패는 D87 ④⑥(기존)뿐. 그 사이 홈은 1.9초에 load. 멈춘 요청 확인 = 로컬 `docs/worker-briefs/2026-11-30-load-probe.mjs`
+  (운영 Supabase 차단, 15초 뒤 끝나지 않은 요청 목록).
+- **원래 코드와 비교(같은 시험이 내 변경 탓인지):** `git worktree add "<저장소 밖 폴더>" <해시>` + `node_modules`는 junction(`New-Item -ItemType
+Junction`)으로 연결 → 그 폴더에서 Vite·시험. 끝나면 **junction을 먼저 `cmd /c rmdir <폴더>\node_modules`로 지운 뒤**(`/s` 없이 = 링크만)
+  `git worktree remove --force` — 순서를 바꾸면 진짜 `node_modules`가 지워질 수 있다(`2026-11-30` D87 ④⑥ 비교에 씀).
 
 ## 히어로 배너 캐러셀 (`hero-banner.js`)
 
