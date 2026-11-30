@@ -5,6 +5,17 @@
 > updated to the current `D:\_TPS` root). The live, short status now lives in `PROJECT_MEMORY.md`.
 > Read this only when you need past history, rationale, or old session logs.
 
+## Entries moved out of PROJECT_MEMORY.md (`2026-11-30` D95, verbatim)
+
+> Moved to keep PROJECT_MEMORY.md under 6,000 (D95 line added). Live state then: `9a56774`.
+
+- **뒤로·앞으로** D87 관리자 주소 · D88 사용자 화면(영상·게임 창 뒤로 = 창만 닫힘) · D89 관리자 작은 창 — live `11/09`~`11/11`
+  (archive; spec "Admin / Site Addresses", NOTES).
+- **D93** (`11/28`) 관리자 가이드 2판 사진 33장(로컬) → PM PDF 조립 완료. 코드 변경 0.
+- (the D94 line, shortened in place) **D94 3.5 SQL 2** (live `11/30`: 운영 SQL 3단계 통과 + 푸시) `migration.sql` 맨 끝 블록(레벨
+  CHECK · `verify_member_login`·`lms_probe_headers`· `grade`·`profile`(빈 경우만) 삭제 · 시퀀스·PUBLIC 실행 정리) + 옛 레벨 키 읽기
+  제거. NOTES "SQL 2".
+
 ## Entries moved out of PROJECT_MEMORY.md (`2026-11-13` D90, verbatim)
 
 > Moved to keep PROJECT_MEMORY.md under 6,000 (D90 line added). Live state then: `b3130e5`.

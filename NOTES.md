@@ -1526,6 +1526,9 @@ noreferrer">`(클릭 처리는 계속 `button.bd-att-dl`만). 새 종류의 설�
 - **백로그(흔들림, 2026-11-28 D94 전체 qa 1회, PM 11/30 수용):** ④ `#admin/board/edit/<id>` 새로고침 뒤 편집기(`#rbEditMode`)가 안 떠
   30초 시간 초과(줄 179), ⑥ `?fwd=1#admin/board` 뒤 글 목록 첫 줄이 5초 안에 안 보임(줄 368). 단독 3/3 통과. **⑥은 처음 본 흔들림** —
   다시 보이면 원인 조사(전체 실행 부하 의심; D94가 바꾼 화면 코드는 레벨 행 읽기뿐이라 관리자 게시판과 무관).
+- **백로그 갱신(2026-11-30 D95, PM 수용 — D95와 별개, 조사 필요):** 11/30에는 단독으로도 자주 실패 — **원래 코드(`9a56774`, git worktree)
+  에서도** ④ 3/3 실패(`#rbAdminStatus` 기대 "이 글은 이미 지워졌어요." → 빈 글자), ⑥ 2/3 실패(줄 368). D95 코드에서 ④ 2/3·⑥ 3/3.
+  흔들림이 아니라 날짜·시간 또는 환경에 따라 재현되는 문제로 보임 — 별도 지시로 조사.
 
 ### 사용자 화면 뒤로·앞으로 (`2026-11-09`, PM 지시서 D88, 근거 D86 M4·M5·M6)
 
@@ -1685,6 +1688,60 @@ noreferrer">`(클릭 처리는 계속 `button.bd-att-dl`만). 새 종류의 설�
   영문보다 앞**("새싹반, 열매반, A1반").
 - **테스트:** `tests/admin-affiliation.spec.js`(11, 운영 Supabase 차단) · 기존 `admin-layout.spec.js` 2곳(머리줄 글자 기대값). 사진
   `docs/screenshots/affiliation/`.
+
+## Bunny Stream 영상 (`2026-11-30`, PM 지시서 D95)
+
+- **주소 → 종류(`bunnyVideo`, video-source.js):** 호스트 `player.mediadelivery.net`·`iframe.mediadelivery.net`, 경로
+  `/embed|/play/<숫자 1~12자리>/<UUID>`(끝 `/` 허용, `?`·`#` 무시, http도 받음) = `{ kind: "bunny", library, id }`(id 소문자). 재생은 항상
+  `bunnyFrameSrc()` = `https://player.mediadelivery.net/embed/<lib>/<id>?playsinline=…&disableIosPlayer=false`. 모양이 다른 mediadelivery
+  주소는 예전처럼 `page`. `parseVideoSource`가 **YouTube보다 먼저** 본다(호스트를 정확히 보므로 다른 주소에는 영향 없음).
+- **재생 설정(화면별):** 둘 다 `allow = "autoplay; fullscreen; picture-in-picture; encrypted-media"`(Bunny 자체 embed 코드와 같은 묶음 —
+  encrypted-media는 라이브러리 DRM을 켤 때 대비) + `allowfullscreen`. 선생님 사이트 `playsinline=true`(우리 창 안에서 재생, ⛶ = 카드 전체화면
+  — Vimeo/YouTube와 같음). QR 페이지 `playsinline = !noFullscreenApi()` → 아이폰(요소 전체화면 API 없음)은 `false` = iOS 자기 전체화면(진짜
+  전체화면, Vimeo `playsinline=0`과 같은 방식)이고 우리 ⛶는 숨김. `disableIosPlayer`는 두 화면 모두 `false` — `true`면 iOS 기본 플레이어를
+  막아 아이폰 전체화면이 iframe 안 CSS 전체화면으로 떨어진다(Bunny 문서). embed 매개변수는 라이브러리 설정보다 우선이라 두 값을 항상 적는다.
+- **player.js 처리(D95c) = 직접 짠 최소 구현(`bunnyPlayer`, video-source.js 약 90줄), 라이브러리 파일 없음:** 받은 `player.js@0.1.0`(npm,
+  embedly, BSD-3, 2017, `dist/player-0.1.0.min.js` 13,852 bytes — scratchpad에서 읽기만, 저장소에 넣지 않음)은 ① 플레이어마다
+  `window` message 수신기를 붙이고 **떼는 함수가 없어** 영상을 열 때마다 쌓이고 ② 출처(origin)만 보고 보낸 창(source)은 안 본다 → 같은
+  메시지 형식(context `player.js`, version `0.0.11`, `SPEC.rst`)을 직접 구현: **이 iframe의 창 + `BUNNY_ORIGIN`** 둘 다 맞을 때만 받음,
+  보낼 때도 targetOrigin = `BUNNY_ORIGIN`, "ready" 전 메서드는 줄 세웠다가 보냄, iframe load 때 `addEventListener "ready"`를 한 번 보내
+  먼저 준비된 플레이어가 ready를 다시 보내게 함, `destroy()` = 수신기 제거. 이름표 저장소는 `Object.create(null)`(보안 검토 참고 5).
+  **iframe을 문서에 넣기 전에** `bunnyPlayer(frame)`를 불러야 첫 ready를 놓치지 않는다. Bunny 쪽 수신기는 `document.referrer`의 출처에서 온
+  메시지만 받는다 → 사이트에 `Referrer-Policy: no-referrer`를 걸면 메시지가 전부 무시된다(지금 헤더 없음 = 기본값이라 출처가 감).
+- **선생님 사이트(`mountBunny`, app.js):** Vimeo처럼 우리 클릭 층·제어 막대. timeupdate `{seconds, duration}` → 막대·길이·`activitySample`,
+  progress → 버퍼, 볼륨 0~1 → 0~100. 반복 = YouTube처럼 "ended"에서 처음부터(`setLoop`은 보내지 않음). **10초 안에 ready가 없으면
+  `.vp-external`**(우리 층·막대가 비켜 Bunny 자기 컨트롤을 씀), 닫으면 `teardownPlayer`가 지움. QR(`mountBunny`, play.js): play/pause/ended →
+  `setPaused`/`showEnded`(탭 층은 재생 뒤에만), 메시지가 안 오면 탭 층이 안 켜져 Bunny 자기 버튼이 그대로 눌린다(그래도 재생됨).
+- **⚠ 실제 Bunny 신호(D95-2, 2026-11-30, 빅웨이브 시험 영상 102초, 로컬 화면만):** ① ready는 **묻지 않아도 옴**(listener 없음),
+  value.events = ready·play·pause·ended·timeupdate·progress·seeked·error·playbackratechange, methods = play·pause·getPaused·mute·unmute·
+  getMuted·setVolume·getVolume·getDuration·setCurrentTime·getCurrentTime·setLoop·getLoop·add/removeEventListener·set/getPlaybackRate.
+  ② timeupdate `{seconds, duration}` 약 0.27초마다. ③ **progress `{percent, seconds, duration}`의 percent는 0~100**(player.js 규격의 0~1이
+  아님 — 처음엔 ×100 해서 버퍼 막대가 늘 꽉 찼음 → 그대로 씀). ④ **getDuration은 영상이 읽히기 전이라 0** → 묻지 않음(길이는 timeupdate로).
+  ⑤ 우리 버튼(재생·정지·진행 막대·소리 = setVolume 0/100·⏹·⛶·다시 보기·반복) 모두 Bunny 상태(getPaused·getCurrentTime·getVolume으로 확인)와
+  맞음, ended 받음, 10초 안전장치 안 켜짐. ⑥ QR: 탭 층·⛶(진짜 전체화면)·ended → Watch again 됨, 아이폰 모드(전체화면 API 없음)는
+  `playsinline=false` → Bunny `<video>`에 `playsinline` 속성 없음(실기기에서 iOS 전체화면이 되는 조건). ⑦ 학생이 끝까지 보면 저장 값 =
+  재생 102 · 최대 위치 102 · 길이 102 → 끝까지 봄(가짜 응답으로만 받음, 운영 DB 0). ⑧ Bunny 플레이어 자체가 Bunny 쪽 주소 약 50곳
+  (b-cdn 영상, `edgezone-*.bunnyinfra.net` 거리 측정, `rum-metrics.bunny.net` 통계, `fonts.bunny.net`)에 요청 — iframe 안의 일이라 우리
+  "실행 중 외부 CDN 0"(우리 코드가 받는 파일) 원칙과는 별개. ⑨ 도구 주의: Bunny `<video>`는 그 프레임의 **shadow DOM 안** →
+  `document.querySelector("video")`로는 안 잡힘(확인 도구는 shadow root까지 찾음, 이동은 player.js `setCurrentTime` 메시지로).
+- **관리자 '콘텐츠' 영상 칸(D95-2):** 라벨 `영상 URL (Vimeo · YouTube · Bunny) 또는 게임 URL`, 예시 `vimeo.com/… · youtu.be/… ·
+mediadelivery.net/…`(1366에서 칸 안에 다 보이는 길이 — 예전 긴 예시는 잘렸음). `index.html` 첫 글자와 `openSlotEditor`(app.js) 두 곳.
+- **기록(D95d):** `PLAYER_KINDS = ["vimeo", "youtube", "bunny"]`(app.js) → 측정 "play". SQL은 `student_activity_video_kind_check`(이름
+  그대로)에 `bunny` + start·save·list·detail에서 vimeo·youtube와 같게. 보기 화면(student-activity-admin.js)은 `page`가 아니면 이미 "재생 /
+  길이 + 끝까지 봄"이라 **코드 변경 없음**. 테스트 stub(`tests/lms-admin-stub.mjs`)의 시청 시간도 bunny 포함.
+- **migration.sql:** 표 정의의 CHECK에 bunny + 바로 아래 `do $d95$`(정확히 새 정의가 아니면 같은 이름으로 갈아 끼움, 그동안만
+  `lock_timeout` 5초 후 원래 값으로 — 보안 검토 L2·L3). 옛 상태 테스트 = 고정 사본 `tests/fixtures/migration-9a56774.sql`(수정 금지,
+  운영 = D94 뒤). 저장소의 운영 점검 2개(`verify-student-activity.sql` 15번, `verify-student-activity-view.sql` 11번)도 bunny 기준으로 바꿈 —
+  옛 운영 사본에서는 그 줄만 실패(테스트가 확인).
+- **첫 시험 영상 404(11/30):** 처음 받은 주소는 모든 모양이 404 — 빅웨이브가 그 영상을 지웠던 것(Bunny 보안 설정은
+  손대지 않음). 새 영상으로 위 "실제 Bunny 신호"를 확인. 공개 저장소라 라이브러리·영상 번호는 적지 않음(시험 값은 가짜 번호 — 실제 주소는
+  로컬 `docs/worker-briefs/2026-11-30-d95-*`에만). 다시 볼 때: 개발 서버 → `node docs/worker-briefs/2026-11-30-d95-live-video.mjs
+[teacher,student,qr,iphone]`(로컬 전용, Chrome 사용 — Playwright 기본 Chromium은 H.264 재생 불가).
+- **테스트:** `tests/bunny-video.spec.js`(9 — 주소 해석은 Node `vm`, 화면은 가짜 Bunny `tests/bunny-fake.mjs`(실제 신호 모양에 맞춤),
+  Supabase 차단, D95-2 관리자 문구 1) ·
+  `tests/bunny-video-sql.spec.js`(2, `test:sql`에 추가). Playwright `frame.evaluate`로 다른 출처 iframe 안을 직접 부를 수 있지만, 테스트
+  페이지 코드(`page.evaluate`)에서 `frame.contentWindow.__x`를 읽으면 SecurityError — iframe 안 조작은 항상 `bunnyFrame(page).evaluate`로.
+  사진 `docs/screenshots/bunny/`(가짜 화면에 "시험용 가짜 Bunny 화면" 표시, 0번 = 첫 시험 영상 404, 8번 = 관리자 영상 칸 문구).
 
 ## 요일 슬롯 게임 URL (`2026-10-22`, R1)
 

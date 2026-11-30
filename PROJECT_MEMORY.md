@@ -17,19 +17,18 @@ History, old backlog, open questions → `docs/PROJECT_MEMORY-archive.md`. Doc m
 
 ## ⏳ In-progress work
 
-Live = **`e61d9f5`** (`2026-11-15`: D92; D91 `376637c`, below). Older: archive.
+Live = **`9a56774`** (`2026-11-30`: D94; D92 `e61d9f5`, below). Older: archive.
 
 - **교사자료실 게시판** (briefs `11-03`~`11-07`): live, 게시판 켬, 레벨별 자료실 켜짐. 2차-1 · 2차-2
   (글꼴 `board_font_ko/en`, 로그인 끝남 안내) · 이름 변경 '레벨별 자료실' · D77 나눔스퀘어라운드(굵게 EB) live. NOTES "수정 2차"~.
   D81 ZIP · D82 하루 1,000 · D85 목록 정돈 live `11/09` (archive).
-- **뒤로·앞으로** D87 관리자 주소 · D88 사용자 화면(영상·게임 창 뒤로 = 창만 닫힘) · D89 관리자 작은 창 — live `11/09`~`11/11`
-  (archive; spec "Admin / Site Addresses", NOTES).
+- D87~D89 뒤로·앞으로, D93 가이드 사진 → archive (`11/30`).
 - **학생 활동 기록 D90** (live `11/14`) 학생 로그인·첫 접속·영상/게임 창 → 표 `student_activity`(하루 200줄). NOTES "학생 활동 기록".
 - **학생 활동 보기 D91** (live `11/15`) 관리자 '학생 활동'(목록·상세, `#admin/activity[/<id>]`), 읽기 함수 4개. NOTES "학생 활동 — 2단계".
 - **D92** (live `11/15`) 관리자 머리줄 [지사 · 반], 회원 관리 `아이디 (이름)`, 학생 상세 뒤로 버튼. 화면만. NOTES "관리자 머리줄 소속".
-- **D93** (`11/28`) 관리자 가이드 2판 사진 33장(로컬) → PM PDF 조립 완료. 코드 변경 0.
-- **D94 3.5 SQL 2** (live `11/30`: 운영 SQL 3단계 통과 + 푸시) `migration.sql` 맨 끝 블록(레벨 CHECK · `verify_member_login`·`lms_probe_headers`·
-  `grade`·`profile`(빈 경우만) 삭제 · 시퀀스·PUBLIC 실행 정리) + 옛 레벨 키 읽기 제거. NOTES "SQL 2".
+- **D94 3.5 SQL 2** (live `11/30`) `migration.sql` 맨 끝 블록(레벨 CHECK · 옛 함수·`grade`·`profile` 삭제 · 권한 정리) + 옛 키 읽기
+  제거. NOTES "SQL 2".
+- **D95 Bunny** (live `2026-11-30`: 운영 SQL 3단계 통과 + 푸시) kind `bunny`, `bunnyPlayer`, 기록 + SQL, 관리자 문구. NOTES "Bunny".
 
 - **TPS requests (10/20 meeting)** — review · plan `docs/superpowers/{specs,plans}/2026-10-22-tps-requests-*.md`.
   Phase 1, 2A, 2B, 3A, **3B live**: "LMS (Phase 3B)"

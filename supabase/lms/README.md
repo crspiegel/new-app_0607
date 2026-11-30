@@ -55,13 +55,13 @@ SQL Editor는 마지막 결과 표만 보여 준다. 여기 SQL 파일은 모두
   anon/authenticated 표·열·시퀀스 권한 없음, 뷰 없음), 회원 삭제 cascade, 색인 2개, `completed` 생성 열(90%), 값 규칙, 함수 4개 실행 권한
   (`student_activity_start`·`_save` = anon·authenticated / `_note`·`_room` = 내부)·SECURITY DEFINER·search_path, `lms_login`·`lms_session`이
   자기 예외 블록 안에서 기록, 이 표를 쓰는 다른 함수 없음, 하루 상한 앞 학생별 잠금(7306)·로그인 쪽 기다림 250ms. 기대 = 17행,
-  `SUMMARY` `16 / 16`·`true`. 운영 반영(precheck·apply·verify DO
+  `SUMMARY` `16 / 16`·`true`(D95부터 15번 값 규칙 = 영상 종류 4개, bunny 포함). 운영 반영(precheck·apply·verify DO
   3개, 로컬 안내문)의 verify가 이 점검을 1번으로 블록 안에서 그대로 실행한다. 로컬 검사 = `tests/student-activity-sql.spec.js`.
   D91(2026-11-14)부터 13번("이 표를 쓰는 다른 함수 없음")은 아래 보기 함수 4개도 허용한다(그 밖은 여전히 실패).
 - `verify-student-activity-view.sql` — (2026-11-14 학생 활동 보기 화면 D91) 읽기 전용(카탈로그 select 하나). 읽기 함수 4개 —
   `student_activity_options`·`_list`·`_detail`(anon·authenticated 실행, 호출자 범위 안만 답) / `_scope`(내부) — 의 실행 권한·
   SECURITY DEFINER·search_path·STABLE(쓰기 불가), 세 함수가 `_scope`로 답함, 범위 = `lms_caller()`(최고관리자 전체 · 지사 자기 지사 ·
-  선생님 자기 반, 사용 중 학생만), 남의 반이면 0줄, 기간 = 한국 시간 날짜, 시청 시간 = vimeo·youtube 재생 초만(출판사 페이지 제외),
+  선생님 자기 반, 사용 중 학생만), 남의 반이면 0줄, 기간 = 한국 시간 날짜, 시청 시간 = vimeo·youtube·bunny(D95) 재생 초만(출판사 페이지 제외),
   기록 표는 여전히 직접 권한·정책 없음. 기대 = 13행, `SUMMARY` `12 / 12`·`true`. 운영 반영(precheck·apply·verify DO 3개, 로컬
   안내문)의 verify가 D90 점검을 1번, 이 점검을 2번으로 블록 안에서 그대로 실행하고, 시험 지사 2·선생님 2·지사 계정 2·학생 5명으로
   계정별 범위(선생님 남의 반 0줄, 지사 남의 지사 0줄, 학생·로그인 없음 0줄)까지 본 뒤 전부 되돌린다(기대 "통과 12/12 실패 0").
@@ -103,6 +103,32 @@ SQL Editor는 마지막 결과 표만 보여 준다. 여기 SQL 파일은 모두
 로컬 검사: `tests/sql2-cleanup-sql.spec.js`(운영 사본 = 3A + profile 열 → `tests/fixtures/migration-e61d9f5.sql` → 01-rename → 새 파일 ×2 =
 빈 DB → 새 파일 ×2, 남는 기능·기록 표 권한·멈춤 2가지), 운영 DO 3개는 워커 로컬 `2026-11-28-d94-sql-check.mjs`(PGlite 70항목). 보안 검토(M1) 반영: 지우는 문장은
 EXECUTE 문자열(편집기에서 그 줄만 선택해 실행하면 문법 오류 — 확인 없이 지우지 않음), `lock_timeout` 5초(members가 바쁘면 바로 실패, 다시 실행).
+
+## Bunny 영상 종류 (D95, 2026-11-30)
+
+`../migration.sql` "Student activity" 블록: `student_activity_video_kind_check`(이름 그대로)에 `bunny` 추가 — 표 정의 + 바로 아래
+`do $d95$`(정확히 새 정의가 아니면 갈아 끼움, 다시 실행해도 안전, 그동안만 `lock_timeout` 5초) — 와 함수 4개(`student_activity_start`·
+`_save`·`_list`·`_detail`)에서 bunny를 vimeo·youtube와 같게(재생 초·길이·최대 위치, 시청 시간 합계). 서명·SECURITY DEFINER·search_path·
+실행 권한은 그대로(create or replace는 권한을 남긴다).
+
+운영 반영(SQL Editor, D31 DO 방식 — 안내문·DO 파일 3개는 워커 로컬 `docs/worker-briefs/2026-11-30-d95-*`):
+
+| 순서 | 누가   | 무엇                                                                                      | 기대 결과                                                                                          |
+| ---- | ------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 1    | 사용자 | precheck DO(읽기 전용, 결과 = 빨간 `PRECHECK-D95` 문구 8줄)                               | 맨 앞 "멈춤" 없음, "지금 상태: 반영 전", 2번 반영 전 정의, 3번 (none), 5번 넷 다 "반영 전", 6번 예 |
+| 2    | 사용자 | apply DO = CHECK·함수 본문이 아는 모양인지 확인 → D95 부분 + 함수 4개(migration.sql 원문) | `Success. No rows returned`. 오류면 아무것도 안 바뀜                                               |
+| 3    | 사용자 | verify DO(시험 지사·지사 계정·학생으로 bunny 기록·목록·상세를 확인하고 전부 되돌림)       | 빨간 `VERIFY-D95 (전부 되돌림) 통과 12/12 실패 0`                                                  |
+| 4    | 워커   | (PM "푸시" 뒤) 사이트 코드 푸시                                                           | SQL 먼저 → 푸시(반대 순서도 안전 — 아래)                                                           |
+
+**운영 결과(2026-11-30):** precheck 기대값 일치(멈춤 없음, 반영 전, 1~6 일치) → apply `Success. No rows returned` → verify
+`통과 12/12 실패 0` → 사이트 코드 푸시.
+
+순서가 바뀌어도: 지금 운영 코드는 'bunny'를 보내지 않고(SQL만 먼저 = 영향 없음), 새 코드가 SQL 전에 'bunny'를 보내면
+`student_activity_start`가 NULL(오류 없음, 그 창만 기록 안 됨, 화면 그대로 — D90-9). 첫 Bunny 주소는 둘 다 끝난 뒤 넣는다.
+
+로컬 검사: `tests/bunny-video-sql.spec.js`(운영 사본 `tests/fixtures/migration-9a56774.sql` → 새 파일 ×2 = 빈 DB → 새 파일 ×2, 행 유지,
+저장소 운영 점검 2개가 옛 사본에서 그 줄만 실패 → 새 파일 뒤 통과, bunny 기록·90 %·시청 시간), 운영 DO 3개는 워커 로컬
+`2026-11-30-d95-sql-check.mjs`(PGlite 39항목 — 반영 전 확인 4/12, 반영 2회 = 1회, 운영 사본 + 반영 = 새 설치, 멈춤 4가지).
 
 ## 교사 자료실 확인용 선생님 테스트 계정 (2026-10-29)
 

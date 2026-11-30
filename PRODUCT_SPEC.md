@@ -497,9 +497,10 @@ screen changes anything: a student sees, waits for and reads exactly what it did
     row yet (written by `lms_session`);
   - `video` / `game` — every window opened, from any path (weekday slot, toolbar button, a weekday slot
     holding a game): level, month, book (1 / 2, empty when the slot belongs to both books), slot key, the
-    button's name, the video kind (`vimeo` / `youtube` / `page` = a framed publisher page) and the time.
+    button's name, the video kind (`vimeo` / `youtube` / `bunny` (D95) / `page` = a framed publisher page)
+    and the time.
 - **Seconds** (the page saves every 30 s, when the window closes — any way — and when the page is hidden or
-  left): Vimeo / YouTube in our player → seconds really played (pauses and skips forward left out, replays
+  left): Vimeo / YouTube / Bunny in our player → seconds really played (pauses and skips forward left out, replays
   counted), the video's length, the furthest point played; **watched to the end** = played ≥ 90 % of the
   length (kept with its inputs, so the rule can change later). A game or a framed publisher page (no
   player to ask) → seconds the window was on screen (a hidden tab not counted, 2 h at most per window).
@@ -533,8 +534,8 @@ and numbers in the design are examples. Admin face and colors (left menu, `#1f66
   last visit (default) / watched time / name; "접속 없는 학생만 보기"; name / id search as you type. A
   narrow box (a phone, a tablet) shows cards instead of the table: three period buttons, the class, the
   first and the last summary card.
-- **Counting (D91-4), done by the server:** opened videos = video rows (Vimeo, YouTube, publisher page);
-  watched to the end = completed rows; watched time = the played seconds of Vimeo / YouTube rows only (a
+- **Counting (D91-4), done by the server:** opened videos = video rows (Vimeo, YouTube, Bunny, publisher page);
+  watched to the end = completed rows; watched time = the played seconds of Vimeo / YouTube / Bunny rows only (a
   framed publisher page has no player: its seconds on screen are not watching); games = game rows (their
   seconds on screen in the student's page). Times: under an hour `46분`, then `1시간 12분`, nothing `—`,
   under a minute `1분 미만`.
@@ -577,6 +578,32 @@ Screen code only (no server change). The approved design's names are examples.
 - **Student page Back (D92-3):** the back link is a button — white, a 1px `#1f66a8` border, 3px corners,
   36px high (44px on a phone), bold 14px accent text with a left chevron, the hover of the secondary
   button. Its two texts (`학생 활동 목록` / `회원 관리`) and where it goes stay as in D91.
+
+## Bunny Stream Videos (D95, 2026-11-30)
+
+A video slot may hold a Bunny Stream address. The admin never picks a type — the address decides (as for
+YouTube / Vimeo / a publisher page). Only the admin's URL box names it (D95-2): `영상 URL (Vimeo · YouTube ·
+Bunny) 또는 게임 URL`, example `vimeo.com/… · youtu.be/… · mediadelivery.net/…`; the user screens do not.
+
+- **Addresses (D95a):** host `player.mediadelivery.net` or `iframe.mediadelivery.net`, path
+  `/embed/<library>/<video>` or `/play/<library>/<video>` (a numeric library id, a video UUID; anything after
+  `?` / `#` ignored) = kind `bunny`, always played as `https://player.mediadelivery.net/embed/<library>/<video>`
+  in an iframe. Any other mediadelivery address is framed as it is (kind `page`).
+- **Playing (D95b), like Vimeo on each screen:** the teacher site (weekday / toolbar buttons, the admin board
+  — every path that opens the video window) plays it in our player window: our click layer and control bar
+  (play / pause, stop, seek, volume, loop = from the start at the end, the card's full screen, our end
+  overlay). Should Bunny's player not answer within 10 s, our layer and bar step aside so its own controls
+  can be used. The QR student page plays it in its overlay: our tap layer once it has played, Watch again /
+  Next at the end, our ⛶ (the stage's full screen); on an iPhone (no Fullscreen API) iOS plays it in its
+  own real full screen (`playsinline=false`) and our ⛶ is hidden. iframe `allow` = autoplay, fullscreen,
+  picture-in-picture, encrypted-media; `allowfullscreen`; `disableIosPlayer=false` on both screens.
+- **No library file (D95c):** the player is driven with the open player.js messages from our own few lines
+  (`bunnyPlayer`, video-source.js) — nothing is loaded from a CDN or from Bunny besides the iframe itself.
+- **Activity log (D95d):** a student's Bunny window is recorded like a Vimeo one (kind `bunny`, played
+  seconds, length, furthest point, watched to the end ≥ 90 %) and reads like one on the admin '학생 활동'
+  page (counted in watched time). The QR page logs nothing.
+- **Database (D95e):** `student_activity_video_kind_check` (same name) + `bunny`; the record / view functions
+  treat `bunny` like `vimeo` / `youtube`. The live run is SQL first, then the site push.
 
 ## Data Model Direction
 
@@ -804,3 +831,6 @@ The site should be considered ready only when:
 - Admin top bar (D92): a branch account sees [its branch], a teacher [branch · its active classes]; no
   earlier account's affiliation after a new login; 회원 관리 reads `아이디 (이름)`; a student page's Back is a
   button.
+- Bunny Stream (D95): a `player.` / `iframe.mediadelivery.net` `/embed` or `/play` address plays as
+  `player.mediadelivery.net/embed/…` in our player (teacher site) and the QR overlay (iPhone: iOS full
+  screen); a student's Bunny window is logged and shown like Vimeo; no player file from a CDN.
