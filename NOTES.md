@@ -1117,6 +1117,9 @@ level, book, slot)`)에서만.
   관리자가 표지를 바꾸면 선생님 사이트는 즉시(Storage), 학생 페이지는 `npm run covers:sync -- --only level-2` → 커밋 →
   푸시 후 반영(관리자 표지 카드 밑 힌트). `--dry-run`은 REST 1회 + HEAD 70회(용량·타입만). `tests/covers.spec.js`가 70개
   존재·소문자·크기를 고정한다. `check-assets-case`는 리터럴 경로만 보므로 동적 경로는 이 테스트가 대신한다.
+- ⚠ **관리자가 새로 올린 표지는 WebP다**(D97, 11/24 Level 1 7개가 첫 사례 — 옛 70개만 jpeg) → `covers:sync`가 WebP를 Playwright
+  Chromium으로 같은 가로×세로 JPEG(품질 0.9 = 옛 표지 수준)로 다시 저장한다. 경로·`COVER_EXT`·QR 그대로. 바뀐 칸만 받으려면
+  `--only level-1/may/book-1,…`(칸 단위), 바뀐 칸은 `qr/covers-manifest.json`의 `source` 주소(`?t=` 업로드 시각)를 비교해 찾는다(요청 0).
 - ⚠ **`scripts/check-assets-case.mjs`는 주석 속 `assets/…` 문자열도 잡는다**(정규식이 리터럴만 봄). `play.js` 주석의
   `assets/covers/<level>…`가 `assets/covers/`(끝 슬래시)로 매칭돼 `qa`가 한 번 실패했다. 주석에는 `coverAssetPath`처럼 함수 이름으로
   적을 것. 동적 경로(표지 70개)는 `tests/covers.spec.js`가 대신 검사한다.
