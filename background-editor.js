@@ -20,6 +20,8 @@ const bgSourceLine = document.querySelector("#bgEditorSource");
 const bgStatusTag = document.querySelector("#bgEditorStatus");
 const bgLibraryGrid = document.querySelector("#bgLibraryGrid");
 const bgUploadBtn = document.querySelector("#bgUploadBtn");
+const bgCharLevel = document.querySelector("#bgCharLevel");
+const bgCharGrid = document.querySelector("#bgCharGrid");
 const bgFullClear = document.querySelector("#bgFullClear");
 const bgFullHint = document.querySelector("#bgFullHint");
 const bgVideoInput = document.querySelector("#bgVideoUrl");
@@ -183,6 +185,125 @@ async function renderBgLibrary() {
   });
 }
 
+/* ---- 책 캐릭터 (D98-6) ---------------------------------------------------
+   Chosen book characters are static site files, so they are not in the Storage
+   library above. The committed list names them by level with a placement each
+   — no Supabase request, nothing to upload or delete. */
+const BG_CHAR_LIST = "/assets/bg-characters/characters.json";
+let bgCharacters = null; // loaded once, on the first opening of the editor
+
+// Trial only (May pages, D98-6): remove with #bgTrialNote in index.html.
+document.querySelector("#bgTrialNote").textContent =
+  "5월 시험 중: 이 쪽만 바꾸려면 [이 월에만 저장]을 누르세요. [레벨 기본값으로 저장]은 다른 달에도 퍼집니다.";
+
+async function loadBgCharacters() {
+  const response = await window.fetch(BG_CHAR_LIST);
+  if (!response.ok) throw new Error(`characters.json ${response.status}`);
+  const { library } = await response.json();
+  return Object.entries(library).flatMap(([level, list]) =>
+    list.map(({ name, ...item }) => ({ level, name, item })),
+  );
+}
+
+bgCharLevel.replaceChildren(
+  ...[
+    ["", "모든 레벨"],
+    ...LEVELS.map(({ key }) => [key, levelLabel(key)]),
+  ].map(([value, text]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = text;
+    return option;
+  }),
+);
+
+// Called when the editor opens: start from the level being edited.
+async function openBgCharacters() {
+  const { level } = state;
+  if (!bgCharacters) {
+    try {
+      bgCharacters = await loadBgCharacters();
+    } catch {
+      setBgCharNote("책 캐릭터 목록을 불러올 수 없습니다.");
+      return;
+    }
+  }
+  bgCharLevel.value = level;
+  renderBgCharacters();
+}
+
+function setBgCharNote(text) {
+  const note = document.createElement("p");
+  note.className = "bg-lib-empty";
+  note.textContent = text;
+  bgCharGrid.replaceChildren(note);
+}
+
+function renderBgCharacters() {
+  if (!bgCharacters) return;
+  bgCharSeen.disconnect();
+  const shown = bgCharacters.filter(
+    (c) => !bgCharLevel.value || c.level === bgCharLevel.value,
+  );
+  bgCharGrid.scrollTop = 0;
+  bgCharGrid.replaceChildren(...shown.map(bgCharacterCard));
+  bgCharGrid.querySelectorAll("img").forEach((img) => bgCharSeen.observe(img));
+}
+
+// A picture is fetched only when its row comes near the visible part of the
+// list (loading="lazy" reaches ~2500px ahead — that would be all of them).
+const bgCharSeen = new window.IntersectionObserver(
+  (entries) => {
+    entries.forEach(({ isIntersecting, target }) => {
+      if (!isIntersecting) return;
+      bgCharSeen.unobserve(target);
+      target.src = target.dataset.src;
+    });
+  },
+  { root: bgCharGrid, rootMargin: "200px 0px" },
+);
+
+function bgCharacterCard({ level, name: character, item }) {
+  const name = `${levelLabel(level)} · ${character}`;
+  const card = document.createElement("div");
+  card.className = "bg-char-item";
+  const thumb = document.createElement("button");
+  thumb.type = "button";
+  thumb.className = "bg-lib-thumb";
+  thumb.title = "클릭하면 원래 자리에 추가";
+  thumb.setAttribute("aria-label", name);
+  const img = document.createElement("img");
+  img.alt = ""; // named by the button and the label below
+  img.decoding = "async";
+  img.dataset.src = item.src; // bgCharSeen sets src
+  thumb.append(img);
+  thumb.addEventListener("click", () => addBgCharacter(item));
+  const label = document.createElement("span");
+  label.className = "bg-char-label";
+  label.textContent = name;
+  card.append(thumb, label);
+  return card;
+}
+
+// Added at its listed placement. If something already sits exactly there (the
+// same character twice), step up and inwards so the new one can be seen.
+function addBgCharacter(item) {
+  const els = bgEdit.data.elements;
+  const copy = { ...item, z: els.length };
+  const taken = (e) =>
+    !e.fw && Math.abs(e.x - copy.x) < 1 && Math.abs(e.y - copy.y) < 1;
+  while (els.some(taken)) {
+    copy.x += item.x < 50 ? 3 : -3;
+    copy.y -= 3;
+  }
+  els.push(copy);
+  bgEdit.selected = els.length - 1;
+  bgMarkDirty();
+  renderBgEditCanvas();
+}
+
+bgCharLevel.addEventListener("change", renderBgCharacters);
+
 bgUploadBtn.addEventListener("click", () => {
   const input = document.createElement("input");
   input.type = "file";
@@ -322,12 +443,32 @@ function bgEditShell(item, index) {
   return shell;
 }
 
-// Free element: center-% geometry inside the content frame, all three handles.
-function fillBgFreeShell(shell, item, index) {
+// The stored (1366px design) geometry; styles.css "Screen-size rules" turns it
+// into the box the page shows at this width (--el-w = the width again, for its
+// calc()).
+function placeBgFreeShell(shell, item) {
   shell.style.left = `${item.x}%`;
   shell.style.top = `${item.y}%`;
   shell.style.width = `${item.w}%`;
+  shell.style.setProperty("--el-w", `${item.w}%`);
   shell.style.transform = `translate(-50%, -50%) rotate(${item.r || 0}deg)`;
+  window.craBg.tagBgElement(shell, item);
+}
+
+// How many px on screen 1% of y is. On the tablet widths of page 2 the height
+// is counted in 1366px-design px times the picture's share (styles.css
+// "Screen-size rules"), so a drag must divide by that to follow the pointer.
+function bgYStep(shell, item, frameRect) {
+  const tablet = window.matchMedia(
+    "(min-width: 768px) and (max-width: 1249px)",
+  );
+  if (!tablet.matches || bgEdit.page !== "page2") return frameRect.height / 100;
+  return 6.75 * (shell.offsetWidth / ((item.w / 100) * 1351));
+}
+
+// Free element: center-% geometry inside the content frame, all three handles.
+function fillBgFreeShell(shell, item, index) {
+  placeBgFreeShell(shell, item);
   const img = document.createElement("img");
   img.src = item.src;
   img.alt = "";
@@ -436,6 +577,7 @@ function enterBgEdit() {
   refreshBgSourceLine();
   setBgStatus("");
   renderBgLibrary();
+  openBgCharacters();
   renderBgEditCanvas();
 }
 
@@ -474,9 +616,13 @@ function startBgDrag(event, index, mode) {
   const startX = event.clientX;
   const startY = event.clientY;
   const start = { x: item.x, y: item.y, w: item.w, r: item.r || 0 };
+  const yStep = bgYStep(shell, item, rect);
+  // The centre of the picture as shown — the stored x/y at 1366px; on screens
+  // that scale it, resize and rotate must turn about what the admin sees.
+  const shown = shell.getBoundingClientRect();
   const centerPx = {
-    x: rect.left + (item.x / 100) * rect.width,
-    y: rect.top + (item.y / 100) * rect.height,
+    x: shown.left + shown.width / 2,
+    y: shown.top + shown.height / 2,
   };
   const startDist = Math.max(
     8,
@@ -492,7 +638,7 @@ function startBgDrag(event, index, mode) {
     }
     if (mode === "move") {
       item.x = start.x + ((move.clientX - startX) / rect.width) * 100;
-      item.y = start.y + ((move.clientY - startY) / rect.height) * 100;
+      item.y = start.y + (move.clientY - startY) / yStep;
       // Decorations may bleed off the edges, but never get lost entirely.
       item.x = Math.min(150, Math.max(-50, item.x));
       item.y = Math.min(150, Math.max(-50, item.y));
@@ -514,12 +660,7 @@ function startBgDrag(event, index, mode) {
       item.r = Math.round(deg);
       showBgBadge(move, `${((item.r % 360) + 360) % 360}°`);
     }
-    if (shell) {
-      shell.style.left = `${item.x}%`;
-      shell.style.top = `${item.y}%`;
-      shell.style.width = `${item.w}%`;
-      shell.style.transform = `translate(-50%, -50%) rotate(${item.r || 0}deg)`;
-    }
+    placeBgFreeShell(shell, item);
   }
   function onUp() {
     document.removeEventListener("pointermove", onMove);

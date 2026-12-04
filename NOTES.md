@@ -790,7 +790,9 @@ display:flex; flex-direction:column; justify-content:center}` so content fills +
   Or start Vite yourself (`node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173`), run
   `npx.cmd playwright test <file> -g <name>`, then stop Vite before `qa`.
 - **전체 qa가 메모리 부족으로 멈추면** `npm.cmd run check` 뒤 `node scripts/run-playwright.mjs --workers=4`
-  (설정 파일은 바꾸지 않는다, `2026-11-02`).
+  (설정 파일은 바꾸지 않는다, `2026-11-02`). `npm run qa -- --workers=N`은 옵션이 Playwright까지 가지 않는다. 여유 메모리 약 3GB에서는
+  2개로도, `--workers=1`로도 중단됐다(`2026-12-02`·`12-03`, 564/1221) → **시험 파일을 5묶음으로 나눠 묶음마다 따로 `--workers=1`**(묶음당
+  1.5~4.3분, 출력은 파일로, 사이에 남은 node 확인; `12-03` 1,221개 통과, 로컬 도구 `…d98-3-work/qa-part.sh`). 실행 초반 check 중에 `.md`를 고치면 Prettier에서 실패한다.
 - A local static server matching the deploy (serve repo root, hash routing handled client-side)
   is the faithful way to preview; the Vite dev server also works for local checks.
 - **Line endings (Windows):** `.gitattributes` (`* text=auto eol=lf`) forces LF so Windows
@@ -1075,6 +1077,45 @@ Junction`)으로 연결 → 그 폴더에서 Vite·시험. 끝나면 **junction�
   - 편집기 셸은 이제 두 부모(레이어/프레임)에 나뉘어 붙으므로 **NodeList 인덱스로 셸을 찾으면
     안 된다** — `shell.dataset.bgIndex` + `bgShellAt(index)`를 쓸 것.
 
+## 레벨 공통 배경 시험 (D98, `2026-12-02`~`12-03`)
+
+- **지금 범위 = 5월 4쪽만**(레벨마다 2개). 통과하면 같은 그림을 10쪽 전체로(빅웨이브 결정). 처음의 "달마다 다른 캐릭터 39쪽"은
+  표지와 배경에 같은 그림이 두 번 나와 쓰지 않는다.
+- **그림 = 사이트 정적 파일 18장** `assets/bg-characters/<level>/`(소문자, 투명 WebP, 긴 변 ≤ 1000px; 파일 이름의 달은 처음 오린
+  표지의 달일 뿐이다), `page_backgrounds`(page2) 행에는 위치(`data.elements`)만. Supabase 사용량 0.
+- **`assets/bg-characters/characters.json`** = `library`(레벨별 편집기 목록 5·6·3·4장: `name` + src·x·y·w·r·fx) + `pages`(5월 4쪽 배치,
+  시험·SQL용). 그림을 더하면 JSON과 파일을 같이 넣는다(`tests/bg-characters.spec.js`가 검사).
+- **월 행이 레벨 기본값을 가린다(합치지 않음).** 5월 행을 저장하면 그 달은 레벨 기본값을 보지 않는다. 그래서 5월 시험 중에는 편집기에서
+  [이 월에만 저장]만 쓴다 — 안내 한 줄 `#bgTrialNote`(시험이 끝나면 index.html·background-editor.js에서 지운다).
+- **편집기 '책 캐릭터' 묶음:** 위 목록을 편집기를 처음 열 때 한 번 읽어 18장을 보여 준다(Supabase 요청 0, 올리기·지우기 없음). 레벨만
+  고른다. 누르면 목록의 자리로 추가, 같은 자리에 이미 있으면 3%씩 안쪽·위로 비켜 놓는다. 편집기는 src 종류를 가리지 않는다(`/assets/…`도 이동·크기·삭제·저장).
+  - ⚠ `loading="lazy"`는 약 2,500px 앞까지 받아 온다 → 목록 상자를 root로 한 IntersectionObserver(`bgCharSeen`).
+- **크기 규칙(D98-5·6):** 저장 값(x·y·w)은 **1366 기준 설계**(프레임 1351px). styles.css "Screen-size rules"(페이지2만,
+  `.page-bg-el-frame--page2`)가 나머지 화면을 만든다. app.js가 프레임에 `--bg-el-kw`(1351/프레임 폭)·`--bg-el-slack`(프레임 아래~페이지
+  끝 px)을, 요소마다 `--el-y`와 클래스(left/right · floor(y≥50)/sky · wide · tall)를 준다(`tagBgElement`, 편집기도 같은 함수).
+  - **≥1367:** 1366 크기 그대로 + floor 그림은 **화면 맨 아래에 붙는다**. 1250~1366: 폭 %대로 + 발끝 같은 자리.
+  - **1181~1249** 42%(wide 62%) · **768~1180 가로** 47%(wide 68%, tall 33%) · **세로** 62%(wide 80%) · sky는 모두 38%(제목줄 옆).
+  - wide(스쿨버스·자전거 소녀)·tall(공주)은 파일 이름으로 집었다(`BG_WIDE_SRC`·`BG_TALL_SRC`) — 새 그림은 보통 비율로 줄어든다.
+  - **≤767px는 자유 요소를 숨긴다**(페이지2만; 전체 그림·띠·편집기 셸은 그대로). ⚠ 600~767px 세로 태블릿도 숨는다(위 "Breakpoint gap").
+  - ⚠ 편집기에서 y 50%를 넘기면 floor ↔ sky가 바뀌어 **그림이 건너뛴다**(세로로 긴 창일수록 크게). x 50%도 같다. 실제 화면도 같다.
+  - ⚠ 태블릿 폭에서는 y 1% = 6.75px × 그 그림의 비율이다(`bgYStep`) — 프레임 높이로 나누면 그림이 포인터를 못 따라간다.
+- **예전 예시 3쪽**(Beginner 3월, Level 1·2 4월; Storage 그림, 행은 손대지 않음)도 같은 규칙을 받는다. Level 2 4월은 저장 자리가 표지·요일
+  버튼과 겹쳐 있어 1367~1536에서 여전히 겹친다(규칙 전보다 작거나 같음). **A안(`12-04` 승인):** 이 겹침과 1920 아래 잘림 17~18px는
+  인정하고 고치지 않는다(10쪽 전체 확대 때 레벨 배경으로 바뀔 쪽). Beginner 3월 작은 곰·공주는 파일 이름으로 집어
+  페이지 옆 끝을 기준점으로 준다(`--bg-el-b` −3.577 / .777).
+- **편집 화면 = 실제 화면:** 셸의 인라인 left·top·width는 **저장 값 그대로**(smoke "가로 100%" 시험이 본다), CSS가 같은 상자를 만든다(scale을
+  쓰면 손잡이까지 작아진다). **item.x·y·w를 보이는 값으로 쓰지 말 것.** 크기·회전 = **보이는** 그림 가운데 기준.
+- ⚠ **편집기 시험에서 끌기 뒤 바로 재지 말 것** — 놓으면 새 `<img>`로 다시 그려 잠깐 높이 0 → `naturalWidth`를 기다린다.
+  `setViewportSize` 직후도 같다: 프레임이 `.section-inner`와 맞고 **`--bg-el-slack`이 실제 거리와 같을 때까지**
+  기다린다(시험의 `resizeTo`). 창 높이만 바뀌면 프레임은 그대로라 앞의 것만으로는 너무 일찍 잰다(`12-03` 전체 qa에서만 실패).
+- 좌우 뒤집기(`fx`)는 캐릭터가 안쪽을 보게 할 때만. **글자가 있는 그림(가방, 버스)은 뒤집지 않는다.**
+- **배경 제거 도구(저장소 밖, package.json에 없음 — D61):** rembg 2.0.88(MIT) + onnxruntime 1.32.0(MIT) + 모델 BiRefNet-general(MIT;
+  ONNX 973MB, `~/.rembg/models/`). Muzzy(Beginner)는 PDF 안 투명 그림(`pdfimages -png` 그림 + smask)을 그대로 썼다.
+  - ⚠ BiRefNet 세션 2개를 동시에 띄우면 메모리 부족으로 죽는다 — 한 번에 하나.
+  - ⚠ `python -I`(격리)는 `PYTHONIOENCODING`을 무시한다 → `python -I -X utf8`로.
+  - ⚠ Git Bash에서 `[리핑]`처럼 대괄호가 든 경로는 poppler가 못 연다 → 파이썬 subprocess에 윈도 경로로.
+  - Level 1 PDF 대부분은 글자 없는 원화가 따로 들어 있다(`pdfimages -list`의 큰 그림). 바쁜 장면은 자동 제거가 실패한다.
+
 ## 페이지2 보드 공유 파일 — `board-view.js` · `board.css` (`2026-10-22`, Phase 2A)
 
 - **`board.css`는 `styles.css`에서 잘라낸(복사 아님) 페이지2 보드 규칙이다** — 레벨 테마 변수(`.level-theme-N`),
@@ -1122,7 +1163,8 @@ level, book, slot)`)에서만.
   `--only level-1/may/book-1,…`(칸 단위), 바뀐 칸은 `qr/covers-manifest.json`의 `source` 주소(`?t=` 업로드 시각)를 비교해 찾는다(요청 0).
 - ⚠ **`scripts/check-assets-case.mjs`는 주석 속 `assets/…` 문자열도 잡는다**(정규식이 리터럴만 봄). `play.js` 주석의
   `assets/covers/<level>…`가 `assets/covers/`(끝 슬래시)로 매칭돼 `qa`가 한 번 실패했다. 주석에는 `coverAssetPath`처럼 함수 이름으로
-  적을 것. 동적 경로(표지 70개)는 `tests/covers.spec.js`가 대신 검사한다.
+  적을 것. 동적 경로(표지 70개)는 `tests/covers.spec.js`가 대신 검사한다. CSS 선택자도 같다 — 폴더 이름 끝에 슬래시를 붙이지 않는다
+  (D98-2).
 - **1세대의 🎮 목록 표시(`.play-game-mark`)는 목록과 함께 사라졌다**(보드는 선생님과 동일해야 하므로). 게임 슬롯은 탭하면
   "Let's play!" 카드. `tests/board-visual.spec.js`에 학생 페이지 4장(Beginner·Level 1 교재2 × 2 뷰포트) 기준선이 있다.
 

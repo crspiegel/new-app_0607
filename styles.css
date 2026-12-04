@@ -5587,6 +5587,158 @@ body.page-bg-active #monthLevelTag {
   background-size: auto 100%;
   background-position: left top;
 }
+/* Screen-size rules for the free elements of page 2 (D98; page 1 has none).
+   The saved x/y/w are the 1366px design. --bg-el-k scales the picture about
+   its outer side edge (--bg-el-b: 0 = left edge, 1 = right edge) and, down it,
+   about --bg-el-a (1 = bottom); --bg-el-dy moves it. app.js gives the frame
+   --bg-el-kw (1351 / frame width: a width times kw = its 1366px size) and
+   --bg-el-slack (frame bottom to page end), and each element --el-y and the
+   classes left/right, floor/sky, wide, tall (tagBgElement).
+     >= 1367      the 1366px size; floor pictures stand on the page end
+     1250-1366    as stored; floor pictures stand on the page end
+     768-1249     --bg-el-c = share of the 1366px size, below
+     <= 767       hidden
+   The page's <img> uses the individual scale/translate properties on top of
+   its inline transform (translate -50% + rotate + flip). */
+.page-bg-el-frame--page2 > .page-bg-el {
+  scale: var(--bg-el-k, 1);
+  translate: calc((var(--bg-el-k, 1) - 1) * (1 - var(--bg-el-b, 0.5)) * 100%)
+    calc(
+      (var(--bg-el-k, 1) - 1) * (1 - var(--bg-el-a, 1)) * 100% +
+        var(--bg-el-dy, 0px)
+    );
+}
+/* The editor's shell gets the very same box without scale, so its outline and
+   drag handles keep their own size. Its inline left/top/width stay the stored
+   values (background-editor.js; --el-w repeats the width). */
+.page-bg-el-frame--page2 > .bg-edit-el {
+  width: calc(var(--el-w) * var(--bg-el-k, 1)) !important;
+  margin-left: calc(
+    (var(--bg-el-k, 1) - 1) * (0.5 - var(--bg-el-b, 0.5)) * var(--el-w)
+  );
+  translate: 0
+    calc(
+      (1 - 1 / var(--bg-el-k, 1)) * (0.5 - var(--bg-el-a, 1)) * 100% +
+        var(--bg-el-dy, 0px)
+    );
+}
+.page-bg-el--left {
+  --bg-el-b: 0;
+}
+.page-bg-el--right {
+  --bg-el-b: 1;
+}
+/* 103px = what is under the frame when the page is only as tall as its
+   content (the 1366x768 design); a taller window moves the floor down. */
+@media (min-width: 1250px) {
+  .page-bg-el-frame--page2 > .page-bg-el--floor {
+    --bg-el-dy: max(0px, var(--bg-el-slack, 103px) - 103px);
+  }
+}
+/* 1250-1366: the picture is narrower than at 1366, so half the height it lost
+   is added to keep its feet where they are. */
+@media (min-width: 1250px) and (max-width: 1366px) {
+  .page-bg-el-frame--page2 > .page-bg-el--floor {
+    --bg-el-dy: calc(
+      max(0px, var(--bg-el-slack, 103px) - 103px) + (var(--bg-el-kw, 1) - 1) *
+        50%
+    );
+  }
+}
+@media (min-width: 1367px) {
+  .page-bg-el-frame--page2 > * {
+    --bg-el-k: var(--bg-el-kw, 1);
+    --bg-el-a: 0.5;
+  }
+}
+/* 768-1249: the side margins are only 60-80px, so lower pictures go under the
+   grid: their height above the page end shrinks with them (6.75px = 1% of the
+   1366px frame's height; 98px + 5px = the slack above). Sky pictures sit
+   between Back/Next and the toolbar; 21.82% is where they are at 1366. */
+@media (min-width: 768px) and (max-width: 1249px) {
+  .page-bg-el-frame--page2 > * {
+    --bg-el-c: 0.47;
+    --bg-el-k: calc(var(--bg-el-c) * var(--bg-el-kw, 1));
+  }
+  .page-bg-el-frame--page2 > .page-bg-el--floor {
+    --bg-el-up: calc(
+      var(--bg-el-c) * (98px - (var(--el-y, 100) - 100) * 6.75px)
+    );
+    top: auto !important;
+    bottom: calc(5px - var(--bg-el-slack, 103px));
+  }
+  .page-bg-el-frame--page2 > .page-bg-el.page-bg-el--floor {
+    translate: calc((var(--bg-el-k) - 1) * (1 - var(--bg-el-b, 0.5)) * 100%)
+      calc(50% + var(--bg-el-k) * 50% - var(--bg-el-up));
+  }
+  .page-bg-el-frame--page2 > .bg-edit-el.page-bg-el--floor {
+    translate: 0 calc(100% - var(--bg-el-up));
+  }
+  .page-bg-el-frame--page2 > .page-bg-el--wide {
+    --bg-el-c: 0.68;
+  }
+}
+@media (min-width: 1181px) and (max-width: 1249px) {
+  .page-bg-el-frame--page2 > * {
+    --bg-el-c: 0.42;
+  }
+  .page-bg-el-frame--page2 > .page-bg-el--wide {
+    --bg-el-c: 0.62;
+  }
+}
+@media (min-width: 768px) and (max-width: 1180px) and (orientation: landscape) {
+  .page-bg-el-frame--page2 > .page-bg-el--tall {
+    --bg-el-c: 0.33;
+  }
+}
+@media (min-width: 768px) and (max-width: 1180px) and (orientation: portrait) {
+  .page-bg-el-frame--page2 > * {
+    --bg-el-c: 0.62;
+  }
+  .page-bg-el-frame--page2 > .page-bg-el--wide {
+    --bg-el-c: 0.8;
+  }
+}
+@media (min-width: 768px) and (max-width: 1249px) {
+  .page-bg-el-frame--page2 > .page-bg-el--sky {
+    --bg-el-c: 0.38;
+    --bg-el-a: 0.5;
+    top: calc(
+      96px + (var(--el-y, 21.82) - 21.82) * var(--bg-el-c) * 6.75px
+    ) !important;
+  }
+}
+/* Two pictures of the Beginner March model (its saved row is not touched)
+   would still go wrong on wide screens: the small bear stands 18% in, so it
+   slid under the "4 week" label, and the princess hangs over the page edge,
+   so more of her was cut off. They scale about the page's own side edge
+   instead (--bg-el-b = where that edge is, in box widths), which keeps their
+   1366px places. Named by file, so nothing else is affected; if an admin
+   replaces the picture the general rule above applies. (The editor's rules
+   are separate: a browser without :has() drops the whole selector list.) */
+@media (min-width: 1367px) {
+  .page-bg-el[src*="/1785035965464-3_edit"] {
+    --bg-el-b: -3.577;
+  }
+  .page-bg-el[src*="/1785033340467-9_edit"] {
+    --bg-el-b: 0.777;
+  }
+  .bg-edit-el:has(> img[src*="/1785035965464-3_edit"]) {
+    --bg-el-b: -3.577;
+  }
+  .bg-edit-el:has(> img[src*="/1785033340467-9_edit"]) {
+    --bg-el-b: 0.777;
+  }
+}
+/* Phones (the site's 767px line): the free elements of page 2 shrink to a few
+   dozen px and crowd the weekday buttons, so they are not shown. The full image
+   and full-width bands stay. The editor draws its own .bg-edit-el shells, so
+   placing elements on a phone still works. */
+@media (max-width: 767px) {
+  .page-bg-el-frame--page2 > .page-bg-el {
+    display: none;
+  }
+}
 body.page-bg-active main,
 body.page-bg-active .site-footer {
   position: relative;
@@ -5697,6 +5849,13 @@ body.bg-editing .bg-edit-fab {
   margin: 6px 0 0;
   font-size: 12px;
   color: #666;
+}
+.bg-editor-check {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #666;
+  word-break: keep-all;
 }
 .bg-editor-section {
   margin-top: 14px;
@@ -5939,6 +6098,37 @@ body.bg-editing.bg-ghost .site-footer {
   margin: 0;
   font-size: 11px;
   color: #888;
+}
+/* 책 캐릭터: the same thumbnails with a filter row above and a name below.
+   The grid scrolls inside itself and only the pictures near its visible part
+   are loaded (bgCharSeen). */
+.bg-char-filters {
+  display: grid;
+}
+.bg-char-filters select {
+  width: 100%;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+}
+.bg-char-grid {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.bg-char-item {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.bg-char-label {
+  font-size: 11px;
+  line-height: 1.3;
+  color: #666;
+  text-align: center;
+  word-break: keep-all;
 }
 
 .bg-edit-el {

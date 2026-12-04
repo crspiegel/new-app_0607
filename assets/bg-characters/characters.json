@@ -1,0 +1,256 @@
+{
+  "library": {
+    "beginner": [
+      {
+        "name": "사자 왕",
+        "src": "/assets/bg-characters/beginner/april-l.webp",
+        "x": 7.1,
+        "y": 97.14,
+        "w": 13.6,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "왕비",
+        "src": "/assets/bg-characters/beginner/may-l.webp",
+        "x": 7.98,
+        "y": 92.5,
+        "w": 15.15,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "공주",
+        "src": "/assets/bg-characters/beginner/may-r.webp",
+        "x": 94.68,
+        "y": 83.71,
+        "w": 9.75,
+        "r": 0,
+        "fx": true
+      },
+      {
+        "name": "초록 캐릭터",
+        "src": "/assets/bg-characters/beginner/july-r.webp",
+        "x": 93.68,
+        "y": 95.0,
+        "w": 11.85,
+        "r": 0,
+        "fx": true
+      },
+      {
+        "name": "자전거 아이",
+        "src": "/assets/bg-characters/beginner/december-r.webp",
+        "x": 91.68,
+        "y": 97.0,
+        "w": 15.85,
+        "r": 0,
+        "fx": true
+      }
+    ],
+    "level-1": [
+      {
+        "name": "가족",
+        "src": "/assets/bg-characters/level-1/july-l.webp",
+        "x": 6.97,
+        "y": 97.08,
+        "w": 13.35,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "동물 버스",
+        "src": "/assets/bg-characters/level-1/august-r.webp",
+        "x": 93.68,
+        "y": 102.0,
+        "w": 11.85,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "가방",
+        "src": "/assets/bg-characters/level-1/april-r.webp",
+        "x": 92.05,
+        "y": 102.5,
+        "w": 15.1,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "팝콘 냄비",
+        "src": "/assets/bg-characters/level-1/august-l.webp",
+        "x": 7.1,
+        "y": 101.5,
+        "w": 13.4,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "스쿨버스",
+        "src": "/assets/bg-characters/level-1/december-l.webp",
+        "x": 93.4,
+        "y": 106.21,
+        "w": 12.45,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "강아지",
+        "src": "/assets/bg-characters/level-1/november-l.webp",
+        "x": 6.62,
+        "y": 93.0,
+        "w": 12.45,
+        "r": 0,
+        "fx": false
+      }
+    ],
+    "level-2": [
+      {
+        "name": "풍선 소녀",
+        "src": "/assets/bg-characters/level-2/october-l.webp",
+        "x": 6.37,
+        "y": 97.4,
+        "w": 12.45,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "해",
+        "src": "/assets/bg-characters/level-2/may-r.webp",
+        "x": 93.78,
+        "y": 21.82,
+        "w": 11.85,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "트랙터 농부",
+        "src": "/assets/bg-characters/level-2/march-l.webp",
+        "x": 8.48,
+        "y": 101.5,
+        "w": 16.15,
+        "r": 0,
+        "fx": true
+      }
+    ],
+    "level-3": [
+      {
+        "name": "갈매기",
+        "src": "/assets/bg-characters/level-3/april-l.webp",
+        "x": 6.36,
+        "y": 21.82,
+        "w": 12.28,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "스쿠버",
+        "src": "/assets/bg-characters/level-3/may-r.webp",
+        "x": 92.38,
+        "y": 104.0,
+        "w": 14.45,
+        "r": 0,
+        "fx": true
+      },
+      {
+        "name": "자전거 소녀",
+        "src": "/assets/bg-characters/level-3/september-r.webp",
+        "x": 93.63,
+        "y": 103.02,
+        "w": 12.3,
+        "r": 0,
+        "fx": false
+      },
+      {
+        "name": "오리",
+        "src": "/assets/bg-characters/level-3/october-l.webp",
+        "x": 6.62,
+        "y": 103.0,
+        "w": 12.45,
+        "r": 0,
+        "fx": false
+      }
+    ]
+  },
+  "pages": {
+    "beginner|May": [
+      {
+        "src": "/assets/bg-characters/beginner/april-l.webp",
+        "x": 7.1,
+        "y": 97.14,
+        "w": 13.6,
+        "r": 0,
+        "z": 0,
+        "fx": false
+      },
+      {
+        "src": "/assets/bg-characters/beginner/may-r.webp",
+        "x": 94.68,
+        "y": 83.71,
+        "w": 9.75,
+        "r": 0,
+        "z": 1,
+        "fx": true
+      }
+    ],
+    "level-1|May": [
+      {
+        "src": "/assets/bg-characters/level-1/july-l.webp",
+        "x": 6.97,
+        "y": 97.08,
+        "w": 13.35,
+        "r": 0,
+        "z": 0,
+        "fx": false
+      },
+      {
+        "src": "/assets/bg-characters/level-1/december-l.webp",
+        "x": 93.4,
+        "y": 106.21,
+        "w": 12.45,
+        "r": 0,
+        "z": 1,
+        "fx": false
+      }
+    ],
+    "level-2|May": [
+      {
+        "src": "/assets/bg-characters/level-2/october-l.webp",
+        "x": 6.37,
+        "y": 97.4,
+        "w": 12.45,
+        "r": 0,
+        "z": 0,
+        "fx": false
+      },
+      {
+        "src": "/assets/bg-characters/level-2/may-r.webp",
+        "x": 93.78,
+        "y": 21.82,
+        "w": 11.85,
+        "r": 0,
+        "z": 1,
+        "fx": false
+      }
+    ],
+    "level-3|May": [
+      {
+        "src": "/assets/bg-characters/level-3/september-r.webp",
+        "x": 93.63,
+        "y": 103.02,
+        "w": 12.3,
+        "r": 0,
+        "z": 0,
+        "fx": false
+      },
+      {
+        "src": "/assets/bg-characters/level-3/april-l.webp",
+        "x": 6.36,
+        "y": 21.82,
+        "w": 12.28,
+        "r": 0,
+        "z": 1,
+        "fx": false
+      }
+    ]
+  }
+}

@@ -5,6 +5,13 @@
 > updated to the current `D:\_TPS` root). The live, short status now lives in `PROJECT_MEMORY.md`.
 > Read this only when you need past history, rationale, or old session logs.
 
+## Entries moved out of PROJECT_MEMORY.md (`2026-12-02` D98, verbatim)
+
+> Moved to keep PROJECT_MEMORY.md under 6,000 (D98 line added). Live state then: `e77cfd5`.
+
+- **학생 활동 기록 D90** (live `11/14`) 학생 로그인·첫 접속·영상/게임 창 → 표 `student_activity`(하루 200줄). NOTES "학생 활동 기록".
+- **학생 활동 보기 D91** (live `11/15`) 관리자 '학생 활동'(목록·상세, `#admin/activity[/<id>]`), 읽기 함수 4개. NOTES "학생 활동 — 2단계".
+
 ## Entries moved out of PROJECT_MEMORY.md (`2026-11-30` D95, verbatim)
 
 > Moved to keep PROJECT_MEMORY.md under 6,000 (D95 line added). Live state then: `9a56774`.

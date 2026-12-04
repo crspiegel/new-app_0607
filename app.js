@@ -221,6 +221,11 @@ function positionBgElFrame(screenName) {
     frame.className = "page-bg-el-frame";
     layer.append(frame);
   }
+  // Only page 2 (the weekday board) has the screen-size rules of styles.css.
+  frame.classList.toggle(
+    "page-bg-el-frame--page2",
+    SCREEN_BG_PAGE[screenName] === "page2",
+  );
   const inner =
     screens[screenName] && screens[screenName].querySelector(".section-inner");
   const rect = inner ? inner.getBoundingClientRect() : null;
@@ -238,7 +243,32 @@ function positionBgElFrame(screenName) {
   frame.style.top = `${rect.top - shellRect.top}px`;
   frame.style.width = `${rect.width}px`;
   frame.style.height = `${rect.height}px`;
+  // For those rules: 1351 = the frame width of the 1366px design, so a width
+  // times kw is its 1366px size; slack = from the frame down to the page end.
+  frame.style.setProperty("--bg-el-kw", String(1351 / rect.width));
+  frame.style.setProperty(
+    "--bg-el-slack",
+    `${shellRect.bottom - rect.bottom}px`,
+  );
   return frame;
+}
+
+// What the screen-size rules need to know about one free element; used by the
+// page and by the editor's shells. Side = the corner it shrinks into; lower
+// half = stands on the page floor, upper half = "sky" beside the toolbar. Two
+// wide pictures and one very tall one have their own tablet sizes.
+const BG_WIDE_SRC = /\/level-1\/december-l\.|\/level-3\/september-r\./;
+const BG_TALL_SRC = /\/bg-characters\/beginner\/may-r\./;
+function tagBgElement(node, item) {
+  node.style.setProperty("--el-y", String(item.y));
+  Object.entries({
+    left: item.x < 50,
+    right: item.x >= 50,
+    floor: item.y >= 50,
+    sky: item.y < 50,
+    wide: BG_WIDE_SRC.test(item.src),
+    tall: BG_TALL_SRC.test(item.src),
+  }).forEach(([name, on]) => node.classList.toggle(`page-bg-el--${name}`, on));
 }
 
 window.addEventListener("resize", () => {
@@ -405,6 +435,7 @@ function applyPageBackground(screenName) {
       node.style.top = `${item.y}%`;
       node.style.width = `${item.w}%`;
       node.style.transform = `translate(-50%, -50%) rotate(${item.r || 0}deg) scaleX(${item.fx ? -1 : 1})`;
+      tagBgElement(node, item);
       frame.append(node);
     });
 }
@@ -3775,6 +3806,7 @@ window.craBg = {
   getBackgroundEntry,
   applyPageBackground,
   positionBgElFrame,
+  tagBgElement,
   styleBgBand,
   BG_BAND_TILE_HEIGHT,
   parseBgVideoUrl,

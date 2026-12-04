@@ -137,6 +137,7 @@ export default [
         applyLevelTheme: "readonly",
         monthLevelTag: "readonly",
         hydrateBackgrounds: "readonly",
+        LEVELS: "readonly",
       },
     },
     rules: {
