@@ -443,27 +443,15 @@ function bgEditShell(item, index) {
   return shell;
 }
 
-// The stored (1366px design) geometry; styles.css "Screen-size rules" turns it
-// into the box the page shows at this width (--el-w = the width again, for its
-// calc()).
+// The stored (1366px design) geometry; on page 2 the page's own layout
+// function (app.js layoutBgElement, D98-6b) puts the box the page shows at this
+// width over it, so the shell is exactly the picture the page shows.
 function placeBgFreeShell(shell, item) {
   shell.style.left = `${item.x}%`;
   shell.style.top = `${item.y}%`;
   shell.style.width = `${item.w}%`;
-  shell.style.setProperty("--el-w", `${item.w}%`);
   shell.style.transform = `translate(-50%, -50%) rotate(${item.r || 0}deg)`;
-  window.craBg.tagBgElement(shell, item);
-}
-
-// How many px on screen 1% of y is. On the tablet widths of page 2 the height
-// is counted in 1366px-design px times the picture's share (styles.css
-// "Screen-size rules"), so a drag must divide by that to follow the pointer.
-function bgYStep(shell, item, frameRect) {
-  const tablet = window.matchMedia(
-    "(min-width: 768px) and (max-width: 1249px)",
-  );
-  if (!tablet.matches || bgEdit.page !== "page2") return frameRect.height / 100;
-  return 6.75 * (shell.offsetWidth / ((item.w / 100) * 1351));
+  window.craBg.layoutBgElement(shell, item);
 }
 
 // Free element: center-% geometry inside the content frame, all three handles.
@@ -563,6 +551,8 @@ function enterBgEdit() {
   // saved, so what the admin sees while editing is exactly what saving gives.
   document.body.classList.add("bg-editing", "page-bg-active");
   document.body.classList.toggle("bg-ghost", bgGhostToggle.checked);
+  // Phones: back to the layout without the picture strip while editing.
+  window.craBg.syncBgPhoneFloor();
   bgPanel.hidden = false;
   bgClampPanel();
   bgTargetTag.textContent =
@@ -610,13 +600,22 @@ function startBgDrag(event, index, mode) {
     startBgBandDrag(event, index, mode);
     return;
   }
-  // % geometry is relative to the content-anchored frame, not the layer.
-  const rect = bgElFrame().getBoundingClientRect();
+  // Re-measure the frame, then how many screen px 1% of x and y is here (the
+  // 1366px design times this width's share on page 2; the frame's % on page 1).
+  bgElFrame();
   const shell = bgShellAt(index);
   const startX = event.clientX;
   const startY = event.clientY;
   const start = { x: item.x, y: item.y, w: item.w, r: item.r || 0 };
-  const yStep = bgYStep(shell, item, rect);
+  // A move keeps the side and half it started with until the drop (D98-6c):
+  // crossing 35% / 65% or the middle height mid-drag no longer jumps.
+  const laid = shell.classList.contains("page-bg-el--laid");
+  const kept = { side: item.side, floor: item.floor };
+  if (mode === "move" && laid) {
+    item.side = window.craBg.bgElSide(item);
+    item.floor = window.craBg.bgElFloor(item);
+  }
+  const step = window.craBg.bgElSteps(item);
   // The centre of the picture as shown — the stored x/y at 1366px; on screens
   // that scale it, resize and rotate must turn about what the admin sees.
   const shown = shell.getBoundingClientRect();
@@ -637,11 +636,16 @@ function startBgDrag(event, index, mode) {
       bgMarkDirty();
     }
     if (mode === "move") {
-      item.x = start.x + ((move.clientX - startX) / rect.width) * 100;
-      item.y = start.y + (move.clientY - startY) / yStep;
-      // Decorations may bleed off the edges, but never get lost entirely.
-      item.x = Math.min(150, Math.max(-50, item.x));
-      item.y = Math.min(150, Math.max(-50, item.y));
+      item.x = start.x + (move.clientX - startX) / step.x;
+      item.y = start.y + (move.clientY - startY) / step.y;
+      // Decorations may bleed off the edges, but never get lost entirely:
+      // half a frame past them on this screen (page 2), or -50% to 150%.
+      if (laid) {
+        window.craBg.bgElKeepOnPage(item);
+      } else {
+        item.x = Math.min(150, Math.max(-50, item.x));
+        item.y = Math.min(150, Math.max(-50, item.y));
+      }
     } else if (mode === "resize") {
       const dist = Math.hypot(
         move.clientX - centerPx.x,
@@ -667,6 +671,19 @@ function startBgDrag(event, index, mode) {
     document.removeEventListener("pointerup", onUp);
     document.removeEventListener("pointercancel", onUp);
     hideBgBadge();
+    if (mode === "move" && laid) {
+      if (moved) {
+        // Where it was dropped decides its side and half; x/y are worked back
+        // so it stays exactly there.
+        const at = window.craBg.bgElCentre(item);
+        window.craBg.bgElDropAt(item, at.cx, at.cy);
+      } else {
+        ["side", "floor"].forEach((key) => {
+          if (kept[key] === undefined) delete item[key];
+          else item[key] = kept[key];
+        });
+      }
+    }
     // One clean re-render so handles/outline resync with the final geometry.
     if (moved) renderBgEditCanvas();
   }

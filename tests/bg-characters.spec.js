@@ -6,16 +6,23 @@ import { webpSize } from "../scripts/sync-covers.mjs";
 // D98 — level background trial on the four May pages (D98-6). The pictures are
 // static files (assets/bg-characters, no Supabase egress); page_backgrounds
 // rows only hold their placement. Pinned here:
-//   1. phones hide the free elements (characters) but keep the full image and
-//      full-width bands — the editor's shells are a different class;
+//   1. phones (B안, D98-6b): the copyright goes up under the board and a strip
+//      under it holds the lower pictures at 40%, standing on the page end; the
+//      upper ("sky") ones are hidden; full image and bands stay; the editor
+//      keeps the old phone layout;
 //   2. an element whose src is a site path (not a Storage URL) shows on the
 //      page and the editor moves, resizes, deletes and saves it as usual;
-//   3. the four May pages at 23 window sizes: nothing covered (12px by the real
-//      outline), nothing cut off, feet on the page end, the size of each band;
-//   4. the editor draws each element at the size and place the page shows at
-//      that window width, and dragging saves what the page shows;
-//   5. the editor's "책 캐릭터" group: 18 site files by level (5, 6, 3, 4);
-//   6. characters.json (the group's list + the May placement): its shape, and
+//   3. the D98-6 May layout at 27 window sizes: nothing covered (12px by the
+//      real outline), nothing cut off, feet on the page end, the size of each
+//      band;
+//   4. the edge rule (D98-6b) on the live May layout of 2026-12-04: every
+//      picture keeps its 1366px distance from its side (left / right edge or
+//      the middle) and its 1366px hidden part under the page end, times the
+//      share of that width — with the PM's own numbers;
+//   5. the editor draws each element at the size and place the page shows at
+//      that window width, and dragging saves what 1366 shows;
+//   6. the editor's "책 캐릭터" group: 18 site files by level (5, 6, 3, 4);
+//   7. characters.json (the group's list + the May placement): its shape, and
 //      every file it names exists, in exactly that case.
 // Production Supabase is blocked for the whole context; reads are stubbed.
 const SUPABASE = /^https:\/\/[^/]+\.supabase\.co\//;
@@ -66,60 +73,226 @@ test.describe("D98 background characters", () => {
     );
   });
 
-  test("phones hide the free elements; full image and bands stay; the editor still shows them", async ({
+  // B안 (D98-6b): page 2 on a phone with pictures on the floor. Two of them
+  // (left, and the wide school bus on the right) and one in the sky.
+  const PHONE_ELEMENTS = [
+    {
+      src: "/assets/bg-characters/level-2/october-l.webp",
+      x: 6.37,
+      y: 97.4,
+      w: 12.45,
+      r: 0,
+      z: 0,
+      fx: false,
+    },
+    {
+      src: "/assets/bg-characters/level-3/september-r.webp",
+      x: 93.63,
+      y: 103.02,
+      w: 12.3,
+      r: 0,
+      z: 1,
+      fx: false,
+    },
+    {
+      src: "/assets/bg-characters/level-2/may-r.webp",
+      x: 93.78,
+      y: 21.82,
+      w: 11.85,
+      r: 0,
+      z: 2,
+      fx: false,
+    },
+  ];
+  // Runs in the page: the strip and the pictures (left/right = from the
+  // frame's own edges, under = below the page end).
+  function phoneLayout() {
+    const box = (el) => el.getBoundingClientRect();
+    const line = document.querySelector(".site-footer p");
+    const text = document.createRange();
+    text.selectNodeContents(line);
+    const inner = document.querySelector("#contentScreen .section-inner");
+    const footer = document.querySelector(".site-footer");
+    const frame = box(document.querySelector("#pageBgLayer .page-bg-el-frame"));
+    const end = box(document.querySelector(".app-shell")).bottom;
+    return {
+      strip: document.body.classList.contains("bg-phone-floor"),
+      innerPad: getComputedStyle(inner).paddingBottom,
+      footerPad: getComputedStyle(footer).paddingTop,
+      board: box(document.querySelector("#contentScreen .lesson-board")).bottom,
+      inner: box(inner).bottom,
+      footer: box(footer).top,
+      textBottom: text.getBoundingClientRect().bottom,
+      pictures: [
+        ...document.querySelectorAll(
+          "#pageBgLayer .page-bg-el:not(.page-bg-band)",
+        ),
+      ].map((img) => {
+        const r = box(img);
+        return {
+          src: img.getAttribute("src"),
+          shown: getComputedStyle(img).display !== "none",
+          left: r.left - frame.left,
+          right: frame.right - r.right,
+          top: r.top,
+          width: r.width,
+          under: r.bottom - end,
+        };
+      }),
+    };
+  }
+
+  test("phones (B안): the copyright under the board, the lower pictures at 40% in a strip under it on the page end, 12px clear; no sky; full image and bands stay; the editor keeps the old layout", async ({
     page,
   }) => {
-    await blockSupabase(page);
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/#content/level-1/March");
-    await page.waitForFunction(() => window.craBg && window.craBg.settled);
-    await page.evaluate((src) => {
-      const { bgCache, bgKey, applyPageBackground } = window.craBg;
-      bgCache[bgKey("level-1", "page2", "March")] = {
-        full: "assets/beginner-march-book-1.jpg",
-        elements: [
-          { src, x: 8, y: 90, w: 14, r: 0, fx: false, z: 0 },
-          {
-            src,
-            fw: true,
-            fmode: "stretch",
-            anchor: "bottom",
-            off: 0,
-            x: 50,
-            y: 50,
-            w: 100,
-            r: 0,
-            fx: false,
-            z: 1,
-          },
-        ],
-      };
-      applyPageBackground("content");
-    }, BAND_SRC);
-    const free = page.locator("#pageBgLayer .page-bg-el:not(.page-bg-band)");
-    await expect(free).toHaveCount(1);
-    await expect(free).toBeHidden();
+    test.setTimeout(90_000);
+    const row = (elements) => ({
+      level: "level-1",
+      page: "page2",
+      month: "May",
+      data: { full: null, videoUrl: null, elements },
+    });
+    await blockSupabase(page, [row(PHONE_ELEMENTS)]);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/#content/level-1/May");
+    await page.waitForFunction(
+      () => window.craBg?.settled && window.craContent?.settled,
+    );
+    await page.evaluate(() => document.fonts.ready);
+    await loaded(page, "#pageBgLayer .page-bg-el");
+    const design = await page.evaluate(phoneLayout);
+    expect(design.strip).toBe(false);
+    expect(design.pictures.every((p) => p.shown)).toBe(true);
+
+    for (const [width, height] of [
+      [375, 812],
+      [360, 740],
+      [414, 896],
+      [600, 960],
+    ]) {
+      const at = `${width}x${height}`;
+      await resizeTo(page, width, height);
+      await loaded(page, "#pageBgLayer .page-bg-el:not(.page-bg-el--sky)");
+      const seen = await page.evaluate(phoneLayout);
+      expect(seen.strip, at).toBe(true);
+      expect(seen.innerPad, at).toBe("16px");
+      expect(seen.footerPad, at).toBe("4px");
+      expect(Math.abs(seen.inner - seen.board - 16), at).toBeLessThan(1);
+      expect(Math.abs(seen.footer - seen.inner), at).toBeLessThan(1);
+      const [left, right, sky] = seen.pictures;
+      expect(sky.shown, `${at} sky`).toBe(false);
+      for (const [name, now, then] of [
+        ["left", left, design.pictures[0]],
+        ["right", right, design.pictures[1]],
+      ]) {
+        expect(now.shown, `${at} ${name}`).toBe(true);
+        expect(
+          Math.abs(now.width - 0.4 * then.width),
+          `${at} ${name} width`,
+        ).toBeLessThan(1);
+        expect(
+          Math.abs(now.under - 0.4 * then.under),
+          `${at} ${name} under`,
+        ).toBeLessThan(1);
+      }
+      expect(
+        Math.abs(left.left - 0.4 * design.pictures[0].left),
+        at,
+      ).toBeLessThan(1);
+      expect(
+        Math.abs(right.right - 0.4 * design.pictures[1].right),
+        at,
+      ).toBeLessThan(1);
+      // The strip = 12px + the tallest picture as shown.
+      const top = Math.min(left.top, right.top);
+      expect(top - seen.textBottom, `${at} strip`).toBeGreaterThan(11.9);
+      expect(top - seen.textBottom, `${at} strip`).toBeLessThan(12.5);
+      const clear = await page.evaluate(measurePictures);
+      clear.pictures
+        .filter((p) => p.width > 0)
+        .forEach((p) =>
+          expect(p.gap, `${at} near ${p.near}`).toBeGreaterThan(11.5),
+        );
+    }
+
+    // No picture on the floor (only the sky one): the phone page as before.
+    await page.evaluate(
+      ([sky]) => {
+        const { bgCache, bgKey, applyPageBackground } = window.craBg;
+        bgCache[bgKey("level-1", "page2", "May")] = { elements: [sky] };
+        applyPageBackground("content");
+      },
+      [PHONE_ELEMENTS[2]],
+    );
+    let seen = await page.evaluate(phoneLayout);
+    expect(seen.strip).toBe(false);
+    expect(seen.innerPad).toBe("151px");
+    expect(seen.pictures[0].shown).toBe(false);
+
+    // Full image and full-width bands stay on phones.
+    await page.evaluate(
+      ([elements, full, band]) => {
+        const { bgCache, bgKey, applyPageBackground } = window.craBg;
+        bgCache[bgKey("level-1", "page2", "May")] = {
+          full,
+          elements: [
+            ...elements,
+            {
+              src: band,
+              fw: true,
+              fmode: "stretch",
+              anchor: "bottom",
+              off: 0,
+              x: 50,
+              y: 50,
+              w: 100,
+              r: 0,
+              fx: false,
+              z: 3,
+            },
+          ],
+        };
+        applyPageBackground("content");
+      },
+      [PHONE_ELEMENTS, "assets/beginner-march-book-1.jpg", BAND_SRC],
+    );
     await expect(page.locator("#pageBgLayer .page-bg-band")).toBeVisible();
     await expect(page.locator("#pageBgLayer .page-bg-full")).toBeVisible();
+    await loaded(page, "#pageBgLayer .page-bg-el:not(.page-bg-el--sky)");
+    seen = await page.evaluate(phoneLayout);
+    expect(seen.strip).toBe(true);
 
-    // The 767px phone line is the site's own (styles.css); a tablet shows them.
-    await page.setViewportSize({ width: 768, height: 1024 });
-    await expect(free).toBeVisible();
-    await page.setViewportSize({ width: 767, height: 1024 });
-    await expect(free).toBeHidden();
+    // The editor keeps the old phone layout: no strip, every element's shell
+    // at its stored % (the sky one too).
+    await openEditor(page);
+    seen = await page.evaluate(phoneLayout);
+    expect(seen.strip).toBe(false);
+    expect(seen.innerPad).toBe("151px");
+    const shells = page.locator("#pageBgLayer .page-bg-el-frame .bg-edit-el");
+    await expect(shells).toHaveCount(3);
+    await expect(shells.locator("img").first()).toBeVisible();
+    await expect(page.locator(".bg-edit-el.page-bg-el--laid")).toHaveCount(0);
+    const [shellWidth, frameWidth] = await page.evaluate(() =>
+      [".bg-edit-el", ".page-bg-el-frame"].map(
+        (s) =>
+          document.querySelector(`#pageBgLayer ${s}`).getBoundingClientRect()
+            .width,
+      ),
+    );
+    expect(Math.abs(shellWidth - 0.1245 * frameWidth)).toBeLessThan(1);
+    await page.locator("#bgEditorClose").click();
+    await expect(page.locator("#bgEditorPanel")).toBeHidden();
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.body.classList.contains("bg-phone-floor")),
+      )
+      .toBe(true);
 
-    // The admin editor is not affected: its shells are .bg-edit-el.
-    await page.evaluate(() => {
-      /* global isAdmin, updateAdminUI */
-      isAdmin = true;
-      updateAdminUI();
-      window.craBg.ready = true;
-    });
-    await page.locator("#bgEditFab").click();
-    await expect(page.locator("#bgEditorPanel")).toBeVisible();
-    await expect(
-      page.locator("#pageBgLayer .page-bg-el-frame .bg-edit-el img"),
-    ).toBeVisible();
+    // The site's 767px line: a tablet has no strip and shows the sky too.
+    await resizeTo(page, 768, 1024);
+    seen = await page.evaluate(phoneLayout);
+    expect(seen.strip).toBe(false);
+    expect(seen.pictures.every((p) => p.shown)).toBe(true);
   });
 
   test("a static-file element shows on the page; the editor moves, resizes, deletes and saves it", async ({
@@ -237,9 +410,13 @@ test.describe("D98 background characters", () => {
     expect(row.data.videoUrl).toBeNull();
   });
 
-  // D98-6 — the saved x/y/w are the 1366 design; styles.css "Screen-size
-  // rules" turns them into the sizes and places below.
+  // D98-6 — the saved x/y/w are the 1366 design; app.js layoutBgElement
+  // (D98-6b) turns them into the sizes and places below.
   const SIZES = [
+    [360, 740],
+    [375, 812],
+    [414, 896],
+    [600, 960],
     [768, 700],
     [768, 1024],
     [820, 1180],
@@ -270,6 +447,7 @@ test.describe("D98 background characters", () => {
   function shareAt(width, height, frameWidth, { src, y }) {
     if (width >= 1367) return 1;
     if (width >= 1250) return frameWidth / 1351;
+    if (width <= 767) return 0.4;
     if (y < 50) return 0.38;
     if (width >= 1181) return WIDE.test(src) ? 0.62 : 0.42;
     if (height >= width) return WIDE.test(src) ? 0.8 : 0.62;
@@ -277,7 +455,7 @@ test.describe("D98 background characters", () => {
     return WIDE.test(src) ? 0.68 : 0.47;
   }
   for (const level of LEVELS) {
-    test(`${level} May at 23 window sizes: two pictures, 12px clear of everything, not cut off, on the page end, the right size`, async ({
+    test(`${level} May at 27 window sizes: its pictures (phones: not the sky one), 12px clear of everything, not cut off, on the page end, the right size`, async ({
       page,
     }) => {
       test.setTimeout(120_000);
@@ -318,9 +496,10 @@ test.describe("D98 background characters", () => {
           ),
         );
         const seen = await page.evaluate(measurePictures);
-        expect(seen.pictures, at).toHaveLength(2);
+        const shown = elements.filter((item) => width > 767 || item.y >= 50);
+        expect(seen.pictures, at).toHaveLength(shown.length);
         seen.pictures.forEach((picture, i) => {
-          const item = elements[i];
+          const item = shown[i];
           const name = `${at} ${item.src}`;
           expect(picture.gap, `${name} near ${picture.near}`).toBeGreaterThan(
             11.5,
@@ -342,8 +521,8 @@ test.describe("D98 background characters", () => {
       }
     });
   }
-  // Runs in the page: each picture's box and the smallest distance from its
-  // visible pixels to anything it must not cover.
+  // Runs in the page: each shown picture's box and the smallest distance from
+  // its visible pixels to anything it must not cover.
   function measurePictures() {
     const text = document.createRange();
     text.selectNodeContents(document.querySelector(".site-footer p"));
@@ -362,36 +541,36 @@ test.describe("D98 background characters", () => {
       )
       .concat([["footer", text.getBoundingClientRect()]])
       .filter(([, r]) => r.width && r.height);
-    const pictures = [
-      ...document.querySelectorAll("#pageBgLayer .page-bg-el"),
-    ].map((img) => {
-      const r = img.getBoundingClientRect();
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(r.width);
-      canvas.height = Math.round(r.height);
-      const ctx = canvas.getContext("2d");
-      if (/scaleX\(-1\)/.test(img.style.transform)) {
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      let gap = Infinity;
-      let near = "";
-      for (let y = 0; y < canvas.height; y += 1) {
-        for (let x = 0; x < canvas.width; x += 1) {
-          if (data[(y * canvas.width + x) * 4 + 3] <= 40) continue;
-          for (const [kind, o] of obstacles) {
-            const dx = Math.max(o.left - r.left - x, r.left + x - o.right, 0);
-            const dy = Math.max(o.top - r.top - y, r.top + y - o.bottom, 0);
-            const d = Math.hypot(dx, dy);
-            if (d < gap) [gap, near] = [d, kind];
+    const pictures = [...document.querySelectorAll("#pageBgLayer .page-bg-el")]
+      .filter((img) => getComputedStyle(img).display !== "none")
+      .map((img) => {
+        const r = img.getBoundingClientRect();
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(r.width);
+        canvas.height = Math.round(r.height);
+        const ctx = canvas.getContext("2d");
+        if (/scaleX\(-1\)/.test(img.style.transform)) {
+          ctx.translate(canvas.width, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        let gap = Infinity;
+        let near = "";
+        for (let y = 0; y < canvas.height; y += 1) {
+          for (let x = 0; x < canvas.width; x += 1) {
+            if (data[(y * canvas.width + x) * 4 + 3] <= 40) continue;
+            for (const [kind, o] of obstacles) {
+              const dx = Math.max(o.left - r.left - x, r.left + x - o.right, 0);
+              const dy = Math.max(o.top - r.top - y, r.top + y - o.bottom, 0);
+              const d = Math.hypot(dx, dy);
+              if (d < gap) [gap, near] = [d, kind];
+            }
           }
         }
-      }
-      const { left, right, bottom, width } = r;
-      return { left, right, bottom, width, gap, near };
-    });
+        const { left, right, bottom, width } = r;
+        return { left, right, bottom, width, gap, near };
+      });
     return {
       pictures,
       frameWidth: document
@@ -695,7 +874,7 @@ test.describe("D98 background characters", () => {
     }
   });
 
-  test("dragging in the editor: the picture follows the pointer at every width, move = pointer / frame (tablet heights = design px x share), resize = distance from the shown centre", async ({
+  test("dragging in the editor: the picture follows the pointer at every width, move = pointer / (1366px design px x share), resize = distance from the shown centre", async ({
     page,
   }) => {
     await blockSupabase(page, [
@@ -723,8 +902,9 @@ test.describe("D98 background characters", () => {
         .boundingBox();
       const item = () => page.evaluate(() => ({ ...bgEdit.data.elements[0] }));
 
-      // Move: the saved % changes by pointer px / frame px, and the picture
-      // follows the pointer 1:1 on screen.
+      // Move: the saved % changes by pointer px / the 1366px design's px
+      // (1% of x = 13.51px, of y on the floor = 6.69px) times this width's
+      // share, and the picture follows the pointer 1:1 on screen.
       const before = await shell.boundingBox();
       const grab = {
         x: Math.round(before.x + before.width / 2),
@@ -735,8 +915,9 @@ test.describe("D98 background characters", () => {
       await page.mouse.move(grab.x + 60, grab.y - 45, { steps: 3 });
       await page.mouse.up();
       const moved = await item();
-      expect(moved.x, at).toBeCloseTo(8 + (60 / frame.width) * 100, 3);
-      const yStep = width === 1024 ? 6.75 * 0.47 : frame.height / 100;
+      const share = width === 1024 ? 0.47 : Math.min(1, frame.width / 1351);
+      expect(moved.x, at).toBeCloseTo(8 + 60 / (13.51 * share), 3);
+      const yStep = 6.69 * share;
       expect(Math.abs(moved.y - (95 - 45 / yStep)), at).toBeLessThan(0.1);
       expect(moved.w, at).toBe(12);
       // The drag ends in a re-render with a fresh <img>; wait for its height.
@@ -797,6 +978,456 @@ test.describe("D98 background characters", () => {
       await page.locator("#bgEditorClose").click();
       await page.locator("#bgEditorClose").click();
       await expect(page.locator("#bgEditorPanel")).toBeHidden();
+    }
+  });
+
+  // D98-6b — the edge rule, on the live May layout of 2026-12-04 (Bigwave's
+  // edit, read from the site). Its Storage pictures are served here as blank
+  // pictures of their own size: only the boxes are measured.
+  const LIVE = JSON.parse(
+    readFileSync("tests/fixtures/bg-live-may-2026-12-04.json", "utf8"),
+  );
+  async function serveLiveStorage(page) {
+    await page
+      .context()
+      .route(
+        /\/storage\/v1\/object\/public\/backgrounds\/library\//,
+        (route) => {
+          const [w, h] =
+            LIVE.storageSizes[route.request().url().split("/").pop()];
+          return route.fulfill({
+            contentType: "image/svg+xml",
+            body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"></svg>`,
+          });
+        },
+      );
+  }
+  // Runs in the page: every picture's box from the frame's own edges and
+  // middle, and below the page end.
+  function edgeLayout(selector) {
+    const frame = document
+      .querySelector("#pageBgLayer .page-bg-el-frame")
+      .getBoundingClientRect();
+    const end = document
+      .querySelector(".app-shell")
+      .getBoundingClientRect().bottom;
+    return {
+      frameWidth: frame.width,
+      frameHeight: frame.height,
+      pictures: [...document.querySelectorAll(`#pageBgLayer ${selector}`)].map(
+        (node) => {
+          const r = node.getBoundingClientRect();
+          return {
+            src: (node.getAttribute("src") || "").split("/").pop(),
+            shown: getComputedStyle(node).display !== "none",
+            left: r.left - frame.left,
+            right: frame.right - r.right,
+            centre: (r.left + r.right) / 2 - (frame.left + frame.width / 2),
+            cy: (r.top + r.bottom) / 2 - frame.top,
+            under: r.bottom - end,
+            width: r.width,
+            absLeft: r.left,
+            absRight: r.right,
+          };
+        },
+      ),
+    };
+  }
+
+  test("the edge rule on the live May pages: each picture keeps its 1366px distance from its side and its hidden part under the page end, times the share of the width; the PM's numbers", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const rows = LEVELS.map((level) => ({
+      level,
+      page: "page2",
+      month: "May",
+      data: {
+        full: null,
+        videoUrl: null,
+        elements: LIVE.pages[`${level}|May`],
+      },
+    }));
+    await blockSupabase(page, rows);
+    await serveLiveStorage(page);
+    // The PM's measurements on the live site (1366) times the share (±2px).
+    const PM = {
+      overlap: { 1366: 92, 1920: 92, 2560: 92, 1024: 43, 1200: 39, 375: 37 },
+      centre: { 1366: 151, 1920: 151, 375: 60 },
+      under: {
+        beginner: [
+          "may-l.webp",
+          { 1366: 21, 1920: 21, 2560: 21, 1024: 10, 375: 8 },
+        ],
+        "level-2": [
+          "1785042131809-18_edit.png",
+          { 1366: 153, 1024: 72, 375: 61 },
+        ],
+        "level-3": [
+          "1785042417375-24_edit.png",
+          { 1366: 65, 1024: 31, 375: 26 },
+        ],
+      },
+    };
+    const pmChecked = new Set();
+    for (const level of LEVELS) {
+      const elements = LIVE.pages[`${level}|May`];
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(`/#content/${level}/May`);
+      await page.waitForFunction(
+        () => window.craBg?.settled && window.craContent?.settled,
+      );
+      await resizeTo(page, 1366, 768);
+      await loaded(page, "#pageBgLayer .page-bg-el");
+      const design = await page.evaluate(edgeLayout, ".page-bg-el");
+      expect(design.frameWidth).toBeCloseTo(1351, 0);
+      for (const [width, height] of [
+        [1366, 768],
+        [1366, 900],
+        [1920, 1080],
+        [2560, 1440],
+        [1280, 800],
+        [1200, 800],
+        [1024, 768],
+        [820, 1180],
+        [375, 812],
+      ]) {
+        const at = `${level} ${width}x${height}`;
+        await resizeTo(page, width, height);
+        await loaded(page, "#pageBgLayer .page-bg-el");
+        const now = await page.evaluate(edgeLayout, ".page-bg-el");
+        now.pictures.forEach((p, i) => {
+          const item = elements[i];
+          const was = design.pictures[i];
+          const name = `${at} ${p.src}`;
+          if (width <= 767 && item.y < 50) {
+            expect(p.shown, `${name} sky on a phone`).toBe(false);
+            return;
+          }
+          expect(p.shown, name).toBe(true);
+          const s = shareAt(width, height, now.frameWidth, item);
+          expect(
+            Math.abs(p.width - s * was.width),
+            `${name} width`,
+          ).toBeLessThan(1);
+          const side = item.x < 35 ? "left" : item.x > 65 ? "right" : "centre";
+          expect(
+            Math.abs(p[side] - s * was[side]),
+            `${name} from the ${side}`,
+          ).toBeLessThan(1.5);
+          if (item.y >= 50) {
+            expect(
+              Math.abs(p.under - s * was.under),
+              `${name} under the page end`,
+            ).toBeLessThan(1.5);
+          } else if (width >= 1250) {
+            expect(
+              Math.abs(p.cy - (item.y / 100) * now.frameHeight),
+              name,
+            ).toBeLessThan(1);
+          } else {
+            expect(
+              Math.abs(p.cy - (96 + (item.y - 21.82) * 0.38 * 6.75)),
+              name,
+            ).toBeLessThan(1);
+          }
+        });
+        const pick = (file) => now.pictures.find((p) => p.src === file);
+        if (level === "beginner" && PM.overlap[width]) {
+          const overlap =
+            pick("1785033280852-6_edit.png").absRight -
+            pick("may-l.webp").absLeft;
+          expect(
+            Math.abs(overlap - PM.overlap[width]),
+            `${at} overlap ${overlap}`,
+          ).toBeLessThan(2);
+          pmChecked.add(`overlap ${width}`);
+        }
+        if (level === "beginner" && PM.centre[width]) {
+          const centre = pick("1785036008987-1_edit.png").centre;
+          expect(
+            Math.abs(centre - PM.centre[width]),
+            `${at} centre ${centre}`,
+          ).toBeLessThan(2);
+          pmChecked.add(`centre ${width}`);
+        }
+        const under = PM.under[level];
+        if (under && under[1][width]) {
+          const hidden = pick(under[0]).under;
+          expect(
+            Math.abs(hidden - under[1][width]),
+            `${at} hidden ${hidden}`,
+          ).toBeLessThan(2);
+          pmChecked.add(`${level} under ${width}`);
+        }
+      }
+    }
+    expect(pmChecked.size).toBe(6 + 3 + 5 + 3 + 3);
+  });
+
+  test("dragged in the editor at 1920, pictures stand at the same distance from their side and the page end at 1366, on the page and in the editor", async ({
+    page,
+  }) => {
+    const writes = [];
+    await blockSupabase(
+      page,
+      [
+        {
+          level: "level-1",
+          page: "page2",
+          month: "March",
+          data: { full: null, videoUrl: null, elements: EDIT_ELEMENTS },
+        },
+      ],
+      writes,
+    );
+    await page.goto("/#content/level-1/March");
+    await page.waitForFunction(() => window.craBg && window.craBg.settled);
+    await resizeTo(page, 1920, 1080);
+    await openEditor(page);
+    // The left picture (0) and the right one (2), both on the floor.
+    for (const [index, dx, dy] of [
+      [0, 70, -30],
+      [2, -50, -20],
+    ]) {
+      const shell = `#pageBgLayer .bg-edit-el[data-bg-index="${index}"]`;
+      await loaded(page, `${shell} img`);
+      const b = await page.locator(shell).boundingBox();
+      const grab = {
+        x: Math.round(b.x + b.width / 2),
+        y: Math.round(b.y + b.height / 2),
+      };
+      await page.mouse.move(grab.x, grab.y);
+      await page.mouse.down();
+      await page.mouse.move(grab.x + dx, grab.y + dy, { steps: 3 });
+      await page.mouse.up();
+      await loaded(page, `${shell} img`);
+    }
+    const dragged = await page.evaluate(edgeLayout, ".bg-edit-el");
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.locator("#bgSaveMonth").click();
+    await expect.poll(() => writes.length).toBe(1);
+    const sent = writes[0].body;
+    const saved = (Array.isArray(sent) ? sent[0] : sent).data;
+    await page.locator("#bgEditorClose").click();
+    await expect(page.locator("#bgEditorPanel")).toBeHidden();
+    await page.evaluate((data) => {
+      const { bgCache, bgKey, applyPageBackground } = window.craBg;
+      bgCache[bgKey("level-1", "page2", "March")] = data;
+      applyPageBackground("content");
+    }, saved);
+    await resizeTo(page, 1366, 768);
+    await loaded(page, "#pageBgLayer .page-bg-el");
+    const shown = await page.evaluate(edgeLayout, ".page-bg-el");
+    for (const [index, side] of [
+      [0, "left"],
+      [2, "right"],
+    ]) {
+      for (const key of [side, "under"]) {
+        expect(
+          Math.abs(shown.pictures[index][key] - dragged.pictures[index][key]),
+          `${index} ${key}`,
+        ).toBeLessThan(1);
+      }
+    }
+    await openEditor(page);
+    await loaded(page, "#pageBgLayer .bg-edit-el img");
+    const edited = await page.evaluate(edgeLayout, ".bg-edit-el");
+    for (const index of [0, 2]) {
+      for (const key of ["left", "right", "under", "width"]) {
+        expect(
+          Math.abs(edited.pictures[index][key] - shown.pictures[index][key]),
+          `editor ${index} ${key}`,
+        ).toBeLessThan(1);
+      }
+    }
+  });
+
+  // D98-6c — a drag keeps the side and half the picture started with, so
+  // crossing 35% / 65% or the middle height no longer jumps; the drop takes
+  // the side and half from where it landed on this screen and works x/y back,
+  // so it stays there. Where no plain x/y leads there (wide screens and
+  // tablets pull the groups apart) side / floor are stored with it.
+  // Drags in 16 steps; the picture's centre must move exactly as the pointer.
+  async function dragInSteps(page, index, to) {
+    const shell = page.locator(
+      `#pageBgLayer .bg-edit-el[data-bg-index="${index}"]`,
+    );
+    await loaded(
+      page,
+      `#pageBgLayer .bg-edit-el[data-bg-index="${index}"] img`,
+    );
+    const centre = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+    const before = await shell.boundingBox();
+    const grab = {
+      x: Math.round(centre(before).x),
+      y: Math.round(centre(before).y),
+    };
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    let jump = 0;
+    let last = before;
+    for (let i = 1; i <= 16; i += 1) {
+      const px = grab.x + Math.round(((to.x - grab.x) * i) / 16);
+      const py = grab.y + Math.round(((to.y - grab.y) * i) / 16);
+      await page.mouse.move(px, py);
+      last = await shell.boundingBox();
+      jump = Math.max(
+        jump,
+        Math.abs(centre(last).x - centre(before).x - (px - grab.x)),
+        Math.abs(centre(last).y - centre(before).y - (py - grab.y)),
+        Math.abs(last.width - before.width),
+      );
+    }
+    await page.mouse.up();
+    await loaded(
+      page,
+      `#pageBgLayer .bg-edit-el[data-bg-index="${index}"] img`,
+    );
+    const after = await shell.boundingBox();
+    return {
+      jump,
+      drop: Math.max(
+        Math.abs(centre(after).x - centre(last).x),
+        Math.abs(centre(after).y - centre(last).y),
+      ),
+      sizeRatio: after.width / last.width,
+      item: await page.evaluate((i) => ({ ...bgEdit.data.elements[i] }), index),
+    };
+  }
+
+  test("dragging across 35% / 65% or the middle height: the picture follows the pointer (no jump), stays where it is dropped (±1px), and 1366 shows the stored x/y", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await blockSupabase(page, [
+      {
+        level: "level-1",
+        page: "page2",
+        month: "March",
+        data: { full: null, videoUrl: null, elements: EDIT_ELEMENTS },
+      },
+    ]);
+    await page.goto("/#content/level-1/March");
+    await page.waitForFunction(() => window.craBg && window.craBg.settled);
+    // Three pictures that do not overlap: 0 = left floor (x 8, y 95),
+    // 1 = right floor (x 92), 2 = sky (x 93, y 21.82).
+    const PICTURES = [0, 2, 5].map((i) => EDIT_ELEMENTS[i]);
+    // [case, picture, where to drop its centre (share of the frame), what is
+    // stored with it at 1920 and at 1024]. Where no plain x/y shows the spot,
+    // the nearest side / half is kept: e.g. 60% of the height at 1920 is
+    // y 60 in the sky rather than y 25.8 on the floor (1366 keeps it there).
+    const CASES = [
+      [
+        "① 35% → left part",
+        0,
+        { x: 0.3 },
+        [{ side: "left" }, { side: "left" }],
+      ],
+      ["① 35% → middle", 0, { x: 0.5 }, [{}, {}]],
+      [
+        "① 65% → middle",
+        1,
+        { x: 0.62 },
+        [{ side: "center" }, { side: "center" }],
+      ],
+      [
+        "② up, past the middle line",
+        0,
+        { y: 0.6 },
+        [{ floor: false }, { floor: true }],
+      ],
+      ["② up to the sky", 0, { y: 0.3 }, [{}, { floor: false }]],
+      [
+        "② sky down to the floor",
+        2,
+        { y: 0.7 },
+        [{ floor: true }, { floor: true }],
+      ],
+    ];
+    const dropped1920 = [];
+    for (const [width, height] of [
+      [1920, 1080],
+      [1024, 768],
+    ]) {
+      await resizeTo(page, width, height);
+      await openEditor(page);
+      // The panel stands over the right side at 1920: let the pointer through.
+      await page.evaluate(() => {
+        bgPanel.style.pointerEvents = "none";
+      });
+      const frame = await page
+        .locator("#pageBgLayer .page-bg-el-frame")
+        .boundingBox();
+      for (const [name, index, share, kept] of CASES) {
+        const at = `${width} ${name}`;
+        await page.evaluate((elements) => {
+          bgEdit.data.elements = elements.map((item) => ({ ...item }));
+          bgEdit.selected = -1;
+          renderBgEditCanvas();
+        }, PICTURES);
+        const box = await page
+          .locator(`#pageBgLayer .bg-edit-el[data-bg-index="${index}"]`)
+          .boundingBox();
+        const to = {
+          x: share.x ? frame.x + share.x * frame.width : box.x + box.width / 2,
+          y: share.y
+            ? frame.y + share.y * frame.height
+            : box.y + box.height / 2,
+        };
+        const result = await dragInSteps(page, index, to);
+        expect(result.jump, `${at}: jump while dragging`).toBeLessThan(1);
+        expect(result.drop, `${at}: moved after the drop`).toBeLessThanOrEqual(
+          1,
+        );
+        // Tablets: a picture that changes half takes that half's share
+        // (sky 0.38, floor 0.47) about the same centre.
+        const ratio =
+          width === 1024 && index === 0 && share.y === 0.3
+            ? 0.38 / 0.47
+            : width === 1024 && index === 2
+              ? 0.47 / 0.38
+              : 1;
+        expect(result.sizeRatio, `${at}: size`).toBeCloseTo(ratio, 2);
+        // Only what x/y alone would get wrong is stored.
+        const expected = kept[width === 1920 ? 0 : 1];
+        expect(result.item.side, `${at}: side`).toBe(expected.side);
+        expect(result.item.floor, `${at}: floor`).toBe(expected.floor);
+        if (width === 1920) dropped1920.push(result.item);
+      }
+      await page.evaluate(() => {
+        bgPanel.style.pointerEvents = "";
+      });
+      await page.locator("#bgEditorClose").click();
+      await page.locator("#bgEditorClose").click();
+      await expect(page.locator("#bgEditorPanel")).toBeHidden();
+    }
+    // At 1366 every picture stands at its stored x/y (the design), whatever
+    // side or half it keeps.
+    await resizeTo(page, 1366, 768);
+    await openEditor(page);
+    await page.evaluate((elements) => {
+      bgEdit.data.elements = elements;
+      bgEdit.selected = -1;
+      renderBgEditCanvas();
+    }, dropped1920);
+    await loaded(page, "#pageBgLayer .bg-edit-el img");
+    const frame = await page
+      .locator("#pageBgLayer .page-bg-el-frame")
+      .boundingBox();
+    expect(frame.width).toBeCloseTo(1351, 0);
+    for (const [i, item] of dropped1920.entries()) {
+      const b = await page
+        .locator(`#pageBgLayer .bg-edit-el[data-bg-index="${i}"]`)
+        .boundingBox();
+      expect(
+        Math.abs(b.x + b.width / 2 - frame.x - (item.x / 100) * 1351),
+        `1366 x ${CASES[i][0]}`,
+      ).toBeLessThan(1);
+      expect(
+        Math.abs(b.y + b.height / 2 - frame.y - (item.y / 100) * frame.height),
+        `1366 y ${CASES[i][0]}`,
+      ).toBeLessThan(1);
     }
   });
 

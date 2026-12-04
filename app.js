@@ -211,6 +211,12 @@ function ensureBgLayer() {
 // every render and again on window resize/load. The editor renders into the
 // same frame (WYSIWYG) via window.craBg.
 let bgFrameScreen = "";
+// The frame as last measured, for the page-2 screen-size rules below
+// (slack = from the frame's bottom down to the page end).
+const bgFrameBox = { page2: false, width: 0, height: 0, slack: 0 };
+// The stored item each laid-out node shows (page <img> or editor shell), so a
+// re-measured frame can lay them out again.
+const bgElItems = new WeakMap();
 
 function positionBgElFrame(screenName) {
   bgFrameScreen = screenName;
@@ -221,11 +227,9 @@ function positionBgElFrame(screenName) {
     frame.className = "page-bg-el-frame";
     layer.append(frame);
   }
-  // Only page 2 (the weekday board) has the screen-size rules of styles.css.
-  frame.classList.toggle(
-    "page-bg-el-frame--page2",
-    SCREEN_BG_PAGE[screenName] === "page2",
-  );
+  // Only page 2 (the weekday board) has the screen-size rules.
+  bgFrameBox.page2 = SCREEN_BG_PAGE[screenName] === "page2";
+  frame.classList.toggle("page-bg-el-frame--page2", bgFrameBox.page2);
   const inner =
     screens[screenName] && screens[screenName].querySelector(".section-inner");
   const rect = inner ? inner.getBoundingClientRect() : null;
@@ -235,6 +239,8 @@ function positionBgElFrame(screenName) {
     frame.style.top = "0";
     frame.style.width = "100%";
     frame.style.height = "100%";
+    bgFrameBox.width = 0;
+    relayoutBgFrame(frame);
     return frame;
   }
   // Both rects are viewport-relative, so the subtraction cancels the scroll.
@@ -243,41 +249,283 @@ function positionBgElFrame(screenName) {
   frame.style.top = `${rect.top - shellRect.top}px`;
   frame.style.width = `${rect.width}px`;
   frame.style.height = `${rect.height}px`;
-  // For those rules: 1351 = the frame width of the 1366px design, so a width
-  // times kw is its 1366px size; slack = from the frame down to the page end.
-  frame.style.setProperty("--bg-el-kw", String(1351 / rect.width));
-  frame.style.setProperty(
-    "--bg-el-slack",
-    `${shellRect.bottom - rect.bottom}px`,
-  );
+  bgFrameBox.width = rect.width;
+  bgFrameBox.height = rect.height;
+  bgFrameBox.slack = shellRect.bottom - rect.bottom;
+  frame.style.setProperty("--bg-el-slack", `${bgFrameBox.slack}px`);
+  relayoutBgFrame(frame);
   return frame;
 }
 
-// What the screen-size rules need to know about one free element; used by the
-// page and by the editor's shells. Side = the corner it shrinks into; lower
-// half = stands on the page floor, upper half = "sky" beside the toolbar. Two
-// wide pictures and one very tall one have their own tablet sizes.
+function relayoutBgFrame(frame) {
+  frame
+    .querySelectorAll(":scope > .page-bg-el, :scope > .bg-edit-el")
+    .forEach((node) => {
+      const item = bgElItems.get(node);
+      if (item) layoutBgElement(node, item);
+    });
+}
+
+// Screen-size rules of page 2 (D98-6b, "1366 모습" = the stored design).
+// The saved x/y/w are the 1366px window: a frame of 1351 x 669px whose page
+// end is 103px under it. Every other width shows that same design scaled by a
+// share s, about the side the picture belongs to — its centre under 35% of the
+// width = the left edge, over 65% = the right edge, else the middle — and, for
+// the lower half ("floor"), about the page end: the part hidden under the page
+// end is the 1366px one times s, whatever the window height. Groups of
+// pictures keep their overlaps and gaps (times s). Upper-half ("sky") pictures
+// keep their old heights. s: 1367+ = 1 · 1250-1366 = frame / 1351 · tablets =
+// the shares below (wide: school bus, girl on a bike; tall: the princess) ·
+// phones = 0.4 (the sky is hidden there, and the floor gets its own strip
+// under the copyright — syncBgPhoneFloor). The editor uses the same function
+// for its shells, and bgElSteps to turn a drag back into stored values.
+const BG_DESIGN = { width: 1351, height: 669, slack: 103 };
 const BG_WIDE_SRC = /\/level-1\/december-l\.|\/level-3\/september-r\./;
 const BG_TALL_SRC = /\/bg-characters\/beginner\/may-r\./;
-function tagBgElement(node, item) {
-  node.style.setProperty("--el-y", String(item.y));
+const BG_MQ = {
+  wide: window.matchMedia("(min-width: 1367px)"),
+  pc: window.matchMedia("(min-width: 1250px)"),
+  tablet1181: window.matchMedia("(min-width: 1181px)"),
+  portrait: window.matchMedia("(orientation: portrait)"),
+  phone: window.matchMedia("(max-width: 767px)"),
+};
+
+// The side and the half a picture belongs to: from x and y, unless the editor
+// stored them (side / floor, D98-6c — see bgElDropAt).
+function bgElSide(item) {
+  if (["left", "right", "center"].includes(item.side)) return item.side;
+  return item.x < 35 ? "left" : item.x > 65 ? "right" : "center";
+}
+
+function bgElFloor(item) {
+  return typeof item.floor === "boolean" ? item.floor : item.y >= 50;
+}
+
+function bgElShare(item) {
+  if (BG_MQ.wide.matches) return 1;
+  if (BG_MQ.pc.matches) return bgFrameBox.width / BG_DESIGN.width;
+  if (BG_MQ.phone.matches) return 0.4;
+  if (!bgElFloor(item)) return 0.38;
+  const wide = BG_WIDE_SRC.test(item.src);
+  if (BG_MQ.tablet1181.matches) return wide ? 0.62 : 0.42;
+  if (BG_MQ.portrait.matches) return wide ? 0.8 : 0.62;
+  if (BG_TALL_SRC.test(item.src)) return 0.33;
+  return wide ? 0.68 : 0.47;
+}
+
+// Lays out one free element of page 2 (page <img> or editor shell) as the
+// screen-size rules say: --bg-cx / --bg-cy (its centre) and --bg-w, in frame
+// px; styles.css puts them over the inline left/top/width (which stay the
+// stored values). Page 1, and the editor's shells on phones, keep the stored
+// % as they are.
+function layoutBgElement(node, item) {
+  bgElItems.set(node, item);
+  const side = bgElSide(item);
+  const floor = bgElFloor(item);
   Object.entries({
-    left: item.x < 50,
-    right: item.x >= 50,
-    floor: item.y >= 50,
-    sky: item.y < 50,
+    left: side === "left",
+    right: side === "right",
+    center: side === "center",
+    floor,
+    sky: !floor,
     wide: BG_WIDE_SRC.test(item.src),
     tall: BG_TALL_SRC.test(item.src),
   }).forEach(([name, on]) => node.classList.toggle(`page-bg-el--${name}`, on));
+  const laid =
+    bgFrameBox.page2 &&
+    bgFrameBox.width > 0 &&
+    !(node.classList.contains("bg-edit-el") && BG_MQ.phone.matches);
+  node.classList.toggle("page-bg-el--laid", laid);
+  if (!laid) {
+    ["--bg-cx", "--bg-cy", "--bg-w"].forEach((p) =>
+      node.style.removeProperty(p),
+    );
+    return;
+  }
+  const { cx, cy, s } = bgElCentre(item);
+  node.style.setProperty("--bg-cx", `${cx}px`);
+  node.style.setProperty("--bg-cy", `${cy}px`);
+  node.style.setProperty("--bg-w", `${(item.w / 100) * BG_DESIGN.width * s}px`);
+}
+
+// Where a laid-out picture's centre goes in the frame (px) at this width.
+function bgElCentre(item) {
+  const s = bgElShare(item);
+  const frameWidth = bgFrameBox.width;
+  const side = bgElSide(item);
+  const x = (item.x / 100) * BG_DESIGN.width;
+  let cx = frameWidth / 2 + (x - BG_DESIGN.width / 2) * s;
+  if (side === "left") cx = x * s;
+  if (side === "right") cx = frameWidth - (BG_DESIGN.width - x) * s;
+  let cy;
+  if (bgElFloor(item)) {
+    // From the design's 669px frame on every width: Beginner's own frame is
+    // 679px at 1250-1440 (its toolbar wraps) but 669 on wider screens, and the
+    // hidden part must be the same everywhere.
+    const under = (1 - item.y / 100) * BG_DESIGN.height + BG_DESIGN.slack;
+    cy = bgFrameBox.height + bgFrameBox.slack - under * s;
+  } else if (BG_MQ.pc.matches) {
+    cy = (item.y / 100) * bgFrameBox.height;
+  } else {
+    // Tablets: beside the toolbar (96px = the L2 sun at y 21.82), heights in
+    // 1366px-design px (6.75 = 1% of its frame) times the share.
+    cy = 96 + (item.y - 21.82) * s * 6.75;
+  }
+  return { cx, cy, s };
+}
+
+// Editor drop (D98-6c): the picture's centre is at (cx, cy) in the frame, and
+// it must stay there. For each half (floor / sky), then each side (left /
+// middle / right), the x/y that show it right there are worked back; the one
+// whose x/y lead to that half and side by themselves is taken (1366 then shows
+// those x/y as ever). On wide screens and tablets the groups are pulled apart
+// (left from middle from right, the sky from the floor), so some places have
+// none: there the nearest is taken — its x/y the least past its own range,
+// which keeps the picture on the board at 1366 — and kept on the item as
+// side / floor. Where both fit (a short window), where it was dropped decides:
+// under 35% / over 65% of the frame width, below the frame's middle = floor.
+function bgElDropAt(item, cx, cy) {
+  const frameWidth = bgFrameBox.width;
+  const height = bgFrameBox.height;
+  const pick = (options, preferred) => {
+    const fit = options.filter((o) => o.past === 0 && o.fits);
+    if (fit.length) return fit.find((o) => o.key === preferred) || fit[0];
+    return options.reduce((a, b) => (b.past < a.past ? b : a));
+  };
+  const halves = [true, false].map((floor) => {
+    item.floor = floor;
+    const s = bgElShare(item);
+    let y = 21.82 + (cy - 96) / (s * 6.75);
+    if (floor) {
+      const under = (height + bgFrameBox.slack - cy) / s;
+      y = (1 - (under - BG_DESIGN.slack) / BG_DESIGN.height) * 100;
+    } else if (BG_MQ.pc.matches) {
+      y = (cy / height) * 100;
+    }
+    return {
+      key: floor,
+      y,
+      fits: floor ? y >= 50 : y < 50,
+      past: floor ? Math.max(0, 50 - y) : Math.max(0, y - 50),
+    };
+  });
+  const half = pick(halves, cy >= height / 2);
+  item.floor = half.key;
+  item.y = half.y;
+  const s = bgElShare(item);
+  const sides = ["left", "center", "right"].map((side) => {
+    let x = BG_DESIGN.width / 2 + (cx - frameWidth / 2) / s;
+    if (side === "left") x = cx / s;
+    if (side === "right") x = BG_DESIGN.width - (frameWidth - cx) / s;
+    x = (x / BG_DESIGN.width) * 100;
+    const [low, high] = { left: [-Infinity, 35], center: [35, 65] }[side] || [
+      65,
+      Infinity,
+    ];
+    return {
+      key: side,
+      x,
+      fits: side === "left" ? x < 35 : side === "right" ? x > 65 : true,
+      past: Math.max(0, low - x, x - high),
+    };
+  });
+  const dropped =
+    cx < frameWidth * 0.35
+      ? "left"
+      : cx > frameWidth * 0.65
+        ? "right"
+        : "center";
+  const side = pick(sides, dropped);
+  item.x = side.x;
+  delete item.side;
+  delete item.floor;
+  if (bgElSide(item) !== side.key) item.side = side.key;
+  if (bgElFloor(item) !== half.key) item.floor = half.key;
+}
+
+// Editor drag (D98-6c): keeps the picture's centre within half a frame of the
+// frame's sides and top and of the page end on this screen (at 1366 the old
+// -50% to 150% of x and y). Moves along the drag's own side and half.
+function bgElKeepOnPage(item) {
+  const step = bgElSteps(item);
+  const { cx, cy } = bgElCentre(item);
+  const width = bgFrameBox.width;
+  const height = bgFrameBox.height;
+  const keep = (v, low, high) => Math.min(high, Math.max(low, v));
+  item.x += (keep(cx, -width / 2, width * 1.5) - cx) / step.x;
+  item.y +=
+    (keep(cy, -height / 2, height + bgFrameBox.slack + height / 2) - cy) /
+    step.y;
+}
+
+// Screen px per 1% of a stored x and y at this width (the editor's drag
+// divides the pointer's travel by it, so the picture follows the pointer and
+// the stored value is what 1366 shows).
+function bgElSteps(item) {
+  if (!bgFrameBox.page2 || !bgFrameBox.width || BG_MQ.phone.matches) {
+    return { x: bgFrameBox.width / 100, y: bgFrameBox.height / 100 };
+  }
+  const s = bgElShare(item);
+  let y = (BG_DESIGN.height / 100) * s;
+  if (!bgElFloor(item)) {
+    y = BG_MQ.pc.matches ? bgFrameBox.height / 100 : 6.75 * s;
+  }
+  return { x: (BG_DESIGN.width / 100) * s, y };
+}
+
+// Phones (B안, D98-6b): when page 2 has a picture on the floor, the copyright
+// moves up under the board and the strip under it holds the pictures, as high
+// as the tallest one shows + 12px (styles.css, body.bg-phone-floor). Not while
+// the editor is open (it keeps the old phone layout).
+function syncBgPhoneFloor() {
+  const body = document.body;
+  const frame =
+    bgFrameScreen && document.querySelector("#pageBgLayer .page-bg-el-frame");
+  const floor =
+    frame &&
+    bgFrameBox.page2 &&
+    BG_MQ.phone.matches &&
+    !body.classList.contains("bg-editing")
+      ? [...frame.querySelectorAll(":scope > .page-bg-el--floor")]
+      : [];
+  const was = body.classList.contains("bg-phone-floor");
+  body.classList.toggle("bg-phone-floor", floor.length > 0);
+  if (!floor.length) {
+    body.style.removeProperty("--bg-phone-zone");
+    if (was && bgFrameScreen) positionBgElFrame(bgFrameScreen);
+    return;
+  }
+  if (!was) positionBgElFrame(bgFrameScreen);
+  // The pictures stand on the page end, so how far up they reach does not
+  // change when the strip grows (an image still loading reaches its centre;
+  // its load event comes back here).
+  const end = appShell.getBoundingClientRect().bottom;
+  const tallest = Math.max(
+    0,
+    ...floor.map((img) => end - img.getBoundingClientRect().top),
+  );
+  const line = document.querySelector(".site-footer p");
+  const text = document.createRange();
+  text.selectNodeContents(line);
+  // Measured from the letters themselves (their box is not the line's).
+  const below =
+    text.getBoundingClientRect().bottom - line.getBoundingClientRect().bottom;
+  body.style.setProperty(
+    "--bg-phone-zone",
+    `${Math.max(12, 12 + tallest + below)}px`,
+  );
+  positionBgElFrame(bgFrameScreen);
 }
 
 window.addEventListener("resize", () => {
   if (bgFrameScreen) positionBgElFrame(bgFrameScreen);
+  syncBgPhoneFloor();
   sizeBgVideoCover();
 });
 // Fonts/images finishing can change the content height after the first paint.
 window.addEventListener("load", () => {
   if (bgFrameScreen) positionBgElFrame(bgFrameScreen);
+  syncBgPhoneFloor();
   sizeBgVideoCover();
 });
 
@@ -388,6 +636,7 @@ function applyPageBackground(screenName) {
   );
   if (!active) {
     bgFrameScreen = "";
+    syncBgPhoneFloor();
     return;
   }
   if (entry.full) {
@@ -423,7 +672,12 @@ function applyPageBackground(screenName) {
         node.alt = "";
         node.draggable = false;
         node.src = item.src;
-        node.addEventListener("error", () => node.remove());
+        node.addEventListener("error", () => {
+          node.remove();
+          syncBgPhoneFloor();
+        });
+        // Phones size their picture strip by the loaded pictures.
+        node.addEventListener("load", syncBgPhoneFloor);
       }
       node.style.zIndex = String(index + 1);
       if (item.fw) {
@@ -435,9 +689,10 @@ function applyPageBackground(screenName) {
       node.style.top = `${item.y}%`;
       node.style.width = `${item.w}%`;
       node.style.transform = `translate(-50%, -50%) rotate(${item.r || 0}deg) scaleX(${item.fx ? -1 : 1})`;
-      tagBgElement(node, item);
+      layoutBgElement(node, item);
       frame.append(node);
     });
+  syncBgPhoneFloor();
 }
 
 const screens = {
@@ -3806,7 +4061,14 @@ window.craBg = {
   getBackgroundEntry,
   applyPageBackground,
   positionBgElFrame,
-  tagBgElement,
+  layoutBgElement,
+  bgElSteps,
+  bgElSide,
+  bgElFloor,
+  bgElCentre,
+  bgElDropAt,
+  bgElKeepOnPage,
+  syncBgPhoneFloor,
   styleBgBand,
   BG_BAND_TILE_HEIGHT,
   parseBgVideoUrl,

@@ -1,0 +1,189 @@
+{
+  "note": "page_backgrounds May rows as read from the live site on 2026-12-04 (Bigwave edit; same read as the public page). Storage pictures are not in the repo: tests serve a blank picture of each natural size.",
+  "storageSizes": {
+    "1785036008987-1_edit.png": [424, 715],
+    "1785033280852-6_edit.png": [570, 840],
+    "1785041839276-13_edit.png": [297, 781],
+    "1785041839038-12_edit.png": [440, 736],
+    "1785041838780-11_edit.png": [361, 752],
+    "1785041831914-10_edit.png": [417, 769],
+    "1785042131250-16_edit.png": [497, 715],
+    "1785042131809-18_edit.png": [433, 750],
+    "1785042130648-15_edit.png": [324, 792],
+    "1785042416644-21_edit.png": [592, 740],
+    "1785042417146-23_edit.png": [439, 748],
+    "1785042417375-24_edit.png": [693, 711]
+  },
+  "pages": {
+    "beginner|May": [
+      {
+        "src": "/assets/bg-characters/beginner/may-r.webp",
+        "x": 93.04238774432118,
+        "y": 80.421509715994,
+        "w": 9.688276264816567,
+        "r": 0,
+        "z": 0,
+        "fx": true
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785036008987-1_edit.png",
+        "x": 61.21051259107035,
+        "y": 97.24962630792227,
+        "w": 6.685443895309373,
+        "r": 0,
+        "z": 1,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785033280852-6_edit.png",
+        "x": 11.701003697834128,
+        "y": 82.8998505231689,
+        "w": 20,
+        "r": 0,
+        "z": 2,
+        "fx": false
+      },
+      {
+        "src": "/assets/bg-characters/beginner/may-l.webp",
+        "x": 22.454379292128895,
+        "y": 96.23692077727952,
+        "w": 15.15,
+        "r": 0,
+        "z": 3,
+        "fx": false
+      }
+    ],
+    "level-1|May": [
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785041839276-13_edit.png",
+        "x": 6.629688325409399,
+        "y": 73.78176382660688,
+        "w": 12.335664052678018,
+        "r": 0,
+        "z": 0,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785041839038-12_edit.png",
+        "x": 14.976228209191756,
+        "y": 93.06427503736921,
+        "w": 11.814156720298442,
+        "r": 0,
+        "z": 1,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785041838780-11_edit.png",
+        "x": 59.82567353407291,
+        "y": 100.9865470852018,
+        "w": 4.529669632444069,
+        "r": 0,
+        "z": 2,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785041831914-10_edit.png",
+        "x": 91.83835182250395,
+        "y": 80.80717488789237,
+        "w": 14.133048023272321,
+        "r": 0,
+        "z": 3,
+        "fx": false
+      }
+    ],
+    "level-2|May": [
+      {
+        "src": "/assets/bg-characters/level-2/may-r.webp",
+        "x": 93.78,
+        "y": 21.82,
+        "w": 11.85,
+        "r": 0,
+        "z": 0,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785042131250-16_edit.png",
+        "x": 90.04226096143688,
+        "y": 81.85351270553063,
+        "w": 20,
+        "r": 5,
+        "z": 1,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785042131809-18_edit.png",
+        "x": 9.16534601162176,
+        "y": 90.97159940209266,
+        "w": 27.00098645467351,
+        "r": 0,
+        "z": 2,
+        "fx": false
+      },
+      {
+        "src": "/assets/bg-characters/level-2/march-l.webp",
+        "x": 61.570332805071324,
+        "y": 100.90209267563529,
+        "w": 9.084645427761238,
+        "r": 0,
+        "z": 3,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785042130648-15_edit.png",
+        "x": 16.032752245113578,
+        "y": 95.90433482810164,
+        "w": 10.405020768147748,
+        "r": 0,
+        "z": 4,
+        "fx": false
+      }
+    ],
+    "level-3|May": [
+      {
+        "src": "/assets/bg-characters/level-3/april-l.webp",
+        "x": 81.21472794506074,
+        "y": 9.413423019431985,
+        "w": 10.254164130509956,
+        "r": 0,
+        "z": 0,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785042416644-21_edit.png",
+        "x": 90.88748019017432,
+        "y": 80.20926756352766,
+        "w": 24.164247024324894,
+        "r": 0,
+        "z": 1,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785042417146-23_edit.png",
+        "x": 9.376650818806139,
+        "y": 76.32286995515692,
+        "w": 17.37184728906888,
+        "r": -6,
+        "z": 2,
+        "fx": false
+      },
+      {
+        "src": "https://jguuexcgyvyljbcqfpib.supabase.co/storage/v1/object/public/backgrounds/library/1785042417375-24_edit.png",
+        "x": 25.541468568409936,
+        "y": 99.34230194319886,
+        "w": 24.798527902069115,
+        "r": 0,
+        "z": 3,
+        "fx": false
+      },
+      {
+        "src": "/assets/bg-characters/level-3/may-r.webp",
+        "x": 58.94101426307448,
+        "y": 99.81464872944693,
+        "w": 10.396947414327537,
+        "r": 0,
+        "z": 4,
+        "fx": true
+      }
+    ]
+  }
+}

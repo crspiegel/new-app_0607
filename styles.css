@@ -101,6 +101,20 @@ button {
   gap: 18px;
 }
 
+/* Whole pixels (D98-6b): on a 1x screen, centring with 50% put the level
+   buttons on a half pixel at most widths and their letters went soft. round()
+   keeps the centre on a whole pixel (the nav's own width and height are even);
+   vertically it is centred in the bar the same way. A browser without round()
+   keeps the two lines above. The phone/tablet rows below (static nav) get the
+   same fix with translate. */
+@supports (left: round(down, 50%, 1px)) {
+  .top-nav {
+    left: round(down, 50%, 1px);
+    top: round(down, 50%, 1px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 body:not(.subpage-active) .top-nav {
   display: none;
 }
@@ -2130,8 +2144,6 @@ body:not(.subpage-active) main {
 
   .top-nav {
     position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
     gap: 18px;
   }
 
@@ -2377,6 +2389,18 @@ body:not(.subpage-active) main {
   }
 }
 
+/* Whole pixels on the nav's own row (D98-6b): the buttons are centred in it,
+   so an odd row width put them half a pixel off. The row is the bar's width
+   (plus its even side margins on phones), so 0 or 1px of right padding makes
+   the width they are centred in even. */
+@supports (padding-right: round(down, 100%, 2px)) {
+  @media (max-width: 1023px) {
+    .top-nav {
+      padding-right: calc(100% - round(down, 100%, 2px));
+    }
+  }
+}
+
 @media (max-width: 767px) {
   :root {
     --hero-height: 380px;
@@ -2443,6 +2467,10 @@ body:not(.subpage-active) main {
   .nav-book {
     width: 46px;
     height: 33px;
+    /* Whole pixels (D98-6b): centred in its 48px (44px landscape) button the
+       33px (31px) book stood 7.5px (6.5px) down; one pixel less margin box
+       puts it at 7px (6px). */
+    margin-top: -1px;
     border-radius: 16px;
   }
 
@@ -5587,156 +5615,34 @@ body.page-bg-active #monthLevelTag {
   background-size: auto 100%;
   background-position: left top;
 }
-/* Screen-size rules for the free elements of page 2 (D98; page 1 has none).
-   The saved x/y/w are the 1366px design. --bg-el-k scales the picture about
-   its outer side edge (--bg-el-b: 0 = left edge, 1 = right edge) and, down it,
-   about --bg-el-a (1 = bottom); --bg-el-dy moves it. app.js gives the frame
-   --bg-el-kw (1351 / frame width: a width times kw = its 1366px size) and
-   --bg-el-slack (frame bottom to page end), and each element --el-y and the
-   classes left/right, floor/sky, wide, tall (tagBgElement).
-     >= 1367      the 1366px size; floor pictures stand on the page end
-     1250-1366    as stored; floor pictures stand on the page end
-     768-1249     --bg-el-c = share of the 1366px size, below
-     <= 767       hidden
-   The page's <img> uses the individual scale/translate properties on top of
-   its inline transform (translate -50% + rotate + flip). */
-.page-bg-el-frame--page2 > .page-bg-el {
-  scale: var(--bg-el-k, 1);
-  translate: calc((var(--bg-el-k, 1) - 1) * (1 - var(--bg-el-b, 0.5)) * 100%)
-    calc(
-      (var(--bg-el-k, 1) - 1) * (1 - var(--bg-el-a, 1)) * 100% +
-        var(--bg-el-dy, 0px)
-    );
+/* Screen-size rules for the free elements of page 2 (D98-6b; page 1 has none).
+   app.js layoutBgElement works out the box the page shows at this width from
+   the stored 1366px design (left / right edge or the middle, and the page end
+   for the lower half) and gives it as --bg-cx / --bg-cy (centre) and --bg-w,
+   in frame px. They go over the inline left/top/width, which stay the stored
+   values; the inline transform still centres, turns and flips. The editor's
+   shells get the very same box (WYSIWYG). */
+.page-bg-el-frame--page2 > .page-bg-el--laid {
+  left: var(--bg-cx) !important;
+  top: var(--bg-cy) !important;
+  width: var(--bg-w) !important;
 }
-/* The editor's shell gets the very same box without scale, so its outline and
-   drag handles keep their own size. Its inline left/top/width stay the stored
-   values (background-editor.js; --el-w repeats the width). */
-.page-bg-el-frame--page2 > .bg-edit-el {
-  width: calc(var(--el-w) * var(--bg-el-k, 1)) !important;
-  margin-left: calc(
-    (var(--bg-el-k, 1) - 1) * (0.5 - var(--bg-el-b, 0.5)) * var(--el-w)
-  );
-  translate: 0
-    calc(
-      (1 - 1 / var(--bg-el-k, 1)) * (0.5 - var(--bg-el-a, 1)) * 100% +
-        var(--bg-el-dy, 0px)
-    );
-}
-.page-bg-el--left {
-  --bg-el-b: 0;
-}
-.page-bg-el--right {
-  --bg-el-b: 1;
-}
-/* 103px = what is under the frame when the page is only as tall as its
-   content (the 1366x768 design); a taller window moves the floor down. */
-@media (min-width: 1250px) {
-  .page-bg-el-frame--page2 > .page-bg-el--floor {
-    --bg-el-dy: max(0px, var(--bg-el-slack, 103px) - 103px);
-  }
-}
-/* 1250-1366: the picture is narrower than at 1366, so half the height it lost
-   is added to keep its feet where they are. */
-@media (min-width: 1250px) and (max-width: 1366px) {
-  .page-bg-el-frame--page2 > .page-bg-el--floor {
-    --bg-el-dy: calc(
-      max(0px, var(--bg-el-slack, 103px) - 103px) + (var(--bg-el-kw, 1) - 1) *
-        50%
-    );
-  }
-}
-@media (min-width: 1367px) {
-  .page-bg-el-frame--page2 > * {
-    --bg-el-k: var(--bg-el-kw, 1);
-    --bg-el-a: 0.5;
-  }
-}
-/* 768-1249: the side margins are only 60-80px, so lower pictures go under the
-   grid: their height above the page end shrinks with them (6.75px = 1% of the
-   1366px frame's height; 98px + 5px = the slack above). Sky pictures sit
-   between Back/Next and the toolbar; 21.82% is where they are at 1366. */
-@media (min-width: 768px) and (max-width: 1249px) {
-  .page-bg-el-frame--page2 > * {
-    --bg-el-c: 0.47;
-    --bg-el-k: calc(var(--bg-el-c) * var(--bg-el-kw, 1));
-  }
-  .page-bg-el-frame--page2 > .page-bg-el--floor {
-    --bg-el-up: calc(
-      var(--bg-el-c) * (98px - (var(--el-y, 100) - 100) * 6.75px)
-    );
-    top: auto !important;
-    bottom: calc(5px - var(--bg-el-slack, 103px));
-  }
-  .page-bg-el-frame--page2 > .page-bg-el.page-bg-el--floor {
-    translate: calc((var(--bg-el-k) - 1) * (1 - var(--bg-el-b, 0.5)) * 100%)
-      calc(50% + var(--bg-el-k) * 50% - var(--bg-el-up));
-  }
-  .page-bg-el-frame--page2 > .bg-edit-el.page-bg-el--floor {
-    translate: 0 calc(100% - var(--bg-el-up));
-  }
-  .page-bg-el-frame--page2 > .page-bg-el--wide {
-    --bg-el-c: 0.68;
-  }
-}
-@media (min-width: 1181px) and (max-width: 1249px) {
-  .page-bg-el-frame--page2 > * {
-    --bg-el-c: 0.42;
-  }
-  .page-bg-el-frame--page2 > .page-bg-el--wide {
-    --bg-el-c: 0.62;
-  }
-}
-@media (min-width: 768px) and (max-width: 1180px) and (orientation: landscape) {
-  .page-bg-el-frame--page2 > .page-bg-el--tall {
-    --bg-el-c: 0.33;
-  }
-}
-@media (min-width: 768px) and (max-width: 1180px) and (orientation: portrait) {
-  .page-bg-el-frame--page2 > * {
-    --bg-el-c: 0.62;
-  }
-  .page-bg-el-frame--page2 > .page-bg-el--wide {
-    --bg-el-c: 0.8;
-  }
-}
-@media (min-width: 768px) and (max-width: 1249px) {
-  .page-bg-el-frame--page2 > .page-bg-el--sky {
-    --bg-el-c: 0.38;
-    --bg-el-a: 0.5;
-    top: calc(
-      96px + (var(--el-y, 21.82) - 21.82) * var(--bg-el-c) * 6.75px
-    ) !important;
-  }
-}
-/* Two pictures of the Beginner March model (its saved row is not touched)
-   would still go wrong on wide screens: the small bear stands 18% in, so it
-   slid under the "4 week" label, and the princess hangs over the page edge,
-   so more of her was cut off. They scale about the page's own side edge
-   instead (--bg-el-b = where that edge is, in box widths), which keeps their
-   1366px places. Named by file, so nothing else is affected; if an admin
-   replaces the picture the general rule above applies. (The editor's rules
-   are separate: a browser without :has() drops the whole selector list.) */
-@media (min-width: 1367px) {
-  .page-bg-el[src*="/1785035965464-3_edit"] {
-    --bg-el-b: -3.577;
-  }
-  .page-bg-el[src*="/1785033340467-9_edit"] {
-    --bg-el-b: 0.777;
-  }
-  .bg-edit-el:has(> img[src*="/1785035965464-3_edit"]) {
-    --bg-el-b: -3.577;
-  }
-  .bg-edit-el:has(> img[src*="/1785033340467-9_edit"]) {
-    --bg-el-b: 0.777;
-  }
-}
-/* Phones (the site's 767px line): the free elements of page 2 shrink to a few
-   dozen px and crowd the weekday buttons, so they are not shown. The full image
-   and full-width bands stay. The editor draws its own .bg-edit-el shells, so
-   placing elements on a phone still works. */
+/* Phones (the site's 767px line, B안): pictures of the upper half ("sky") are
+   not shown. When page 2 has a picture on the floor, the copyright goes up
+   under the weekday board and the strip under it holds the pictures, 40% of
+   their 1366px size, standing on the page end (app.js syncBgPhoneFloor sets
+   the strip: 12px + the tallest picture as shown). The editor keeps the old
+   phone layout (no strip, its shells at the stored %). */
 @media (max-width: 767px) {
-  .page-bg-el-frame--page2 > .page-bg-el {
+  .page-bg-el-frame--page2 > .page-bg-el.page-bg-el--sky {
     display: none;
+  }
+  body.bg-phone-floor #contentScreen .section-inner {
+    padding-bottom: 16px;
+  }
+  body.bg-phone-floor .site-footer {
+    padding-top: 4px;
+    padding-bottom: var(--bg-phone-zone, 12px);
   }
 }
 body.page-bg-active main,

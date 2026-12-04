@@ -322,6 +322,17 @@ test("content page bottom spacing is unchanged on tablet and phone", async ({
 }) => {
   // The trim is scoped to >=1181px on purpose: tablet landscape tunes these
   // separately (68px) and tablet portrait / mobile still want their own values.
+  // These are the values of a page WITHOUT background pictures, so this test
+  // alone answers page_backgrounds with no rows (the live Beginner March has
+  // floor pictures). The phone spacing of a page WITH pictures (16px) is
+  // checked by tests/bg-characters.spec.js.
+  await page.route(
+    /https?:\/\/[^/]+\.supabase\.co\/rest\/v1\/page_backgrounds/,
+    (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ json: [] })
+        : route.abort(),
+  );
   for (const [width, height, innerPb] of [
     [1180, 800, "68px"],
     [1024, 768, "68px"],

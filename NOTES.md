@@ -101,6 +101,14 @@ similar work** so the same problems don't recur. Append to this as you learn mor
   cannot fit at narrower widths; at **≤1023px it drops to its own centered row** (dedicated
   `@media (max-width: 1023px)` block). After resizing nav icons, re-check overlap across widths
   (1280 / 1200 / 1024 / 768 / 390): brand↔nav and nav↔login must not collide.
+- **The level buttons must sit on whole pixels (D98-6b, `2026-12-04`).** Centring with `left: 50%` +
+  `translate(-50%)` (and the vertical centring) put `.top-nav` / `.nav-book` on x.5 at almost every width, which
+  blurs their letters on a 1x monitor. Fix, kept behind `@supports` so browsers without `round()` look as before:
+  ≥768 `left/top: round(down, 50%, 1px)` + `translate(-50%, -50%)`; ≤1023 (own row) `padding-right: calc(100% −
+round(down, 100%, 2px))` makes the row width even so its centred books land whole; ≤767 `.nav-book` `margin-top: −1px`
+  (7.5 → 7; plain CSS, so older browsers get it too). Checked 360–2560 at 1x (`tests/top-nav-pixels.spec.js`, 14 widths). Not covered: ≤767 **landscape**
+  single-row header, where the nav's left depends on the brand width. Any change here moves `board-visual` header
+  pixels → re-record those baselines after checking only the nav area differs.
 
 ## CSS scoping & specificity
 
@@ -1077,7 +1085,7 @@ Junction`)으로 연결 → 그 폴더에서 Vite·시험. 끝나면 **junction�
   - 편집기 셸은 이제 두 부모(레이어/프레임)에 나뉘어 붙으므로 **NodeList 인덱스로 셸을 찾으면
     안 된다** — `shell.dataset.bgIndex` + `bgShellAt(index)`를 쓸 것.
 
-## 레벨 공통 배경 시험 (D98, `2026-12-02`~`12-03`)
+## 레벨 공통 배경 시험 (D98, `2026-12-02`~`12-04`)
 
 - **지금 범위 = 5월 4쪽만**(레벨마다 2개). 통과하면 같은 그림을 10쪽 전체로(빅웨이브 결정). 처음의 "달마다 다른 캐릭터 39쪽"은
   표지와 배경에 같은 그림이 두 번 나와 쓰지 않는다.
@@ -1090,19 +1098,43 @@ Junction`)으로 연결 → 그 폴더에서 Vite·시험. 끝나면 **junction�
 - **편집기 '책 캐릭터' 묶음:** 위 목록을 편집기를 처음 열 때 한 번 읽어 18장을 보여 준다(Supabase 요청 0, 올리기·지우기 없음). 레벨만
   고른다. 누르면 목록의 자리로 추가, 같은 자리에 이미 있으면 3%씩 안쪽·위로 비켜 놓는다. 편집기는 src 종류를 가리지 않는다(`/assets/…`도 이동·크기·삭제·저장).
   - ⚠ `loading="lazy"`는 약 2,500px 앞까지 받아 온다 → 목록 상자를 root로 한 IntersectionObserver(`bgCharSeen`).
-- **크기 규칙(D98-5·6):** 저장 값(x·y·w)은 **1366 기준 설계**(프레임 1351px). styles.css "Screen-size rules"(페이지2만,
-  `.page-bg-el-frame--page2`)가 나머지 화면을 만든다. app.js가 프레임에 `--bg-el-kw`(1351/프레임 폭)·`--bg-el-slack`(프레임 아래~페이지
-  끝 px)을, 요소마다 `--el-y`와 클래스(left/right · floor(y≥50)/sky · wide · tall)를 준다(`tagBgElement`, 편집기도 같은 함수).
-  - **≥1367:** 1366 크기 그대로 + floor 그림은 **화면 맨 아래에 붙는다**. 1250~1366: 폭 %대로 + 발끝 같은 자리.
-  - **1181~1249** 42%(wide 62%) · **768~1180 가로** 47%(wide 68%, tall 33%) · **세로** 62%(wide 80%) · sky는 모두 38%(제목줄 옆).
-  - wide(스쿨버스·자전거 소녀)·tall(공주)은 파일 이름으로 집었다(`BG_WIDE_SRC`·`BG_TALL_SRC`) — 새 그림은 보통 비율로 줄어든다.
-  - **≤767px는 자유 요소를 숨긴다**(페이지2만; 전체 그림·띠·편집기 셸은 그대로). ⚠ 600~767px 세로 태블릿도 숨는다(위 "Breakpoint gap").
-  - ⚠ 편집기에서 y 50%를 넘기면 floor ↔ sky가 바뀌어 **그림이 건너뛴다**(세로로 긴 창일수록 크게). x 50%도 같다. 실제 화면도 같다.
-  - ⚠ 태블릿 폭에서는 y 1% = 6.75px × 그 그림의 비율이다(`bgYStep`) — 프레임 높이로 나누면 그림이 포인터를 못 따라간다.
+- **크기·위치 규칙(D98-6b, `12-04` — 가장자리 기준):** 저장 값(x·y·w)은 **1366 기준 설계**(프레임 1351px), 저장 형식은 그대로.
+  app.js `layoutBgElement`(페이지·편집기 같은 함수)가 그림마다 `--bg-cx`·`--bg-cy`·`--bg-w`(px)를 주고 styles.css 한 규칙
+  (`.page-bg-el-frame--page2 > .page-bg-el--laid`)이 놓는다. 창 크기가 바뀌면 `positionBgElFrame` → `relayoutBgFrame`이 다시 잰다.
+  - **붙는 쪽:** x < 35 = 왼쪽 끝에서 · x > 65 = 오른쪽 끝에서 · 그 사이 = 프레임 가운데에서, **1366 때 거리 × s**. 그래서 무리의
+    겹침·간격이 모든 폭에서 × s로 유지된다.
+  - **s(`bgElShare`):** ≥1367 = 1 · 1250~1366 = 프레임 폭/1351 · 768~1249 = 예전 태블릿 값(1181~ 0.42/wide 0.62 · 가로 0.47/wide 0.68/
+    tall 0.33 · 세로 0.62/wide 0.8 · sky 0.38) · ≤767 = 0.4. wide·tall은 파일 이름(`BG_WIDE_SRC`·`BG_TALL_SRC`).
+  - **floor(y ≥ 50):** 페이지 끝 아래 가린 높이 = ((1 − y) × **669** + 103) × s — 모든 폭에서 **669px(설계 프레임 높이)**로 계산한다.
+    ⚠ Beginner 프레임은 1250~1440에서 679px(툴바 두 줄), 더 넓으면 669px라 실제 프레임 높이를 쓰면 1366과 1920의 가린 높이가 2.5px 달라진다.
+    D98-6b 전에는 태블릿이 2~3px 덜 가려졌다(PM 운영 실측) — 이 669px 계산으로 맞췄다.
+  - **sky(y < 50):** 세로는 예전 그대로(≥1250 = y% × 프레임 높이, 태블릿 = 96 + (y − 21.82) × s × 6.75), 가로만 위 규칙.
+  - **편집기 끌기(`bgElSteps`):** 포인터 px ÷ (13.51 × s)가 x %, floor는 ÷ (6.69 × s)가 y %(sky: ≥1250 = 프레임 높이/100, 태블릿 = 6.75 × s).
+    1920에서 옮겨도 1366에서 같은 가장자리 거리(시험 ±1px).
+  - **편집기에서 선 넘기(D98-6c, `12-04`):** 실제 화면은 y 50%(floor ↔ sky, 창이 내용보다 길수록 크게 = slack − 103)·x 35%·65%
+    (붙는 쪽이 바뀜, ≥1367·태블릿)에서 건너뛴다. 편집기는 **끄는 동안 시작 때의 붙는 쪽·floor/sky를 그대로 쓰고**(그림에 잠시
+    `side`·`floor`를 적어 둠), **놓을 때** `bgElDropAt`이 놓은 자리(프레임 px)로 다시 정해 x·y를 거꾸로 계산한다 → 끄는 중 튐 0 · 놓은 뒤 0px
+    (1920·2560·1024·1366). 끄는 범위는 이 화면에서 프레임 양옆·위 반 프레임, 페이지 끝 아래 반 프레임(`bgElKeepOnPage`; 1366에서는
+    예전 −50~150%와 거의 같음).
+    - ⚠ 1367 이상·태블릿에서는 무리가 벌어져 **어느 x·y로도 그 자리가 안 나오는 빈 띠**가 있다(1920: 가로 277px 두 곳·세로 228px, 2560:
+      597px·588px, 1024: 187px·308px). 그곳에 놓으면 x·y가 제 범위를 가장 덜 벗어나는 쪽을 고르고, 그림에 **`side`(left·center·right)
+      ·`floor`(true·false)를 함께 저장**한다(`bgElSide`·`bgElFloor`가 x·y보다 먼저 본다). 범위 안이면 저장하지 않는다 → 기존 행과 1366에서
+      옮긴 그림은 필드 없음. 1366에서는 언제나 저장값 x·y 그대로 보인다.
+    - ⚠ 태블릿에서 floor ↔ sky가 바뀌면 크기 비율도 바뀐다(sky 0.38 · floor 0.47 등) — 가운데 점은 그대로.
+    - 방향키(0.5%씩)는 예전 그대로라 선을 넘기면 튈 수 있다(지시서 범위 밖).
+- **휴대폰(≤767) B안(D98-6b):** 페이지2에 floor 그림이 하나라도 있으면(편집 중이 아닐 때) `body.bg-phone-floor` —
+  `.section-inner` 아래 16px · 푸터 위 4px로 저작권 문구를 요일 표 바로 아래로, 푸터 아래 여백 `--bg-phone-zone` = 12 + 가장 높은 그림의
+  보이는 높이(문구 글자 아래 끝 기준, `syncBgPhoneFloor`). 그림 = 1366의 40%, 페이지 끝에 서고 가린 부분은 잘린다. **sky 그림은 숨김.**
+  floor 그림이 없으면 예전 휴대폰 화면 그대로(sky도 숨김). 그림 `load`·창 크기·편집기 열고 닫기 때 다시 잰다.
+  - 편집기(휴대폰)는 예전 그대로: 띠 없음, 셸은 저장 %(`.bg-edit-el`에는 `--laid`를 주지 않는다).
+  - ⚠ 600~767px 세로 태블릿도 휴대폰 B안을 받는다(위 "Breakpoint gap").
+  - smoke "content page bottom spacing is unchanged on tablet and phone"(151px 등)은 **그림 없는 쪽** 값이다. smoke는 운영 REST를 읽고
+    운영 Beginner 3월에 floor 그림이 있어 B안 16px가 나와 실패했다(D98-6c 전체 qa) → **그 시험만** page_backgrounds를 빈 응답으로 받는다
+    (D98-6c, `12-04`, 빅웨이브 A안). 그림 있는 쪽의 휴대폰 여백은 `tests/bg-characters.spec.js`가 본다. 다른 smoke 시험은 그대로 운영 읽기.
 - **예전 예시 3쪽**(Beginner 3월, Level 1·2 4월; Storage 그림, 행은 손대지 않음)도 같은 규칙을 받는다. Level 2 4월은 저장 자리가 표지·요일
-  버튼과 겹쳐 있어 1367~1536에서 여전히 겹친다(규칙 전보다 작거나 같음). **A안(`12-04` 승인):** 이 겹침과 1920 아래 잘림 17~18px는
-  인정하고 고치지 않는다(10쪽 전체 확대 때 레벨 배경으로 바뀔 쪽). Beginner 3월 작은 곰·공주는 파일 이름으로 집어
-  페이지 옆 끝을 기준점으로 준다(`--bg-el-b` −3.577 / .777).
+  버튼과 겹쳐 있어 1367~1536에서 여전히 겹친다. **A안(`12-03` 승인):** 이 겹침과 1920 아래 잘림 17~18px는 인정하고 고치지 않는다(10쪽 전체
+  확대 때 레벨 배경으로 바뀔 쪽). 파일 이름 예외(`--bg-el-b`)는 D98-6b에서 지웠다. 가장자리 기준에서는 일부 폭의 간격이 줄었다(D98-6b 보고 #10).
+  **빅웨이브 `12-04`:** 코드로 맞추지 않고 세 행의 data를 같은 레벨 5월 행과 똑같이 바꾼다(운영 SQL, 푸시 뒤 — D98-6c 준비).
 - **편집 화면 = 실제 화면:** 셸의 인라인 left·top·width는 **저장 값 그대로**(smoke "가로 100%" 시험이 본다), CSS가 같은 상자를 만든다(scale을
   쓰면 손잡이까지 작아진다). **item.x·y·w를 보이는 값으로 쓰지 말 것.** 크기·회전 = **보이는** 그림 가운데 기준.
 - ⚠ **편집기 시험에서 끌기 뒤 바로 재지 말 것** — 놓으면 새 `<img>`로 다시 그려 잠깐 높이 0 → `naturalWidth`를 기다린다.

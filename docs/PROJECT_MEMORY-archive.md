@@ -5,6 +5,19 @@
 > updated to the current `D:\_TPS` root). The live, short status now lives in `PROJECT_MEMORY.md`.
 > Read this only when you need past history, rationale, or old session logs.
 
+## Entries moved out of PROJECT_MEMORY.md (`2026-12-04` D98-6b/6c, verbatim)
+
+> Moved to keep PROJECT_MEMORY.md under 6,000 (D98-6b·6c line added). Live state then: `8a441b8`.
+
+- **D92** (live `11/15`) 관리자 머리줄 [지사 · 반], 회원 관리 `아이디 (이름)`, 학생 상세 뒤로 버튼. 화면만. NOTES "관리자 머리줄 소속".
+- (the D98 lines, shortened in place)
+  - **D98 레벨 공통 배경 시험** (live `12/04` `8a441b8`; 예시 3쪽 1367 이상 겹침·잘림은 A안으로 인정) 5월 4쪽만(2개씩), 편집기 '책 캐릭터' 18장, 월 행이 레벨 기본값을 가림(합치지 않음), 1367 이상
+    아래 붙임 · 태블릿 비율 · 휴대폰 숨김. 다음 = 운영 SQL(5월 4행, 빅웨이브) → 편집기 조정 → 10쪽 전체. NOTES "레벨 공통 배경 시험".
+  - **D98-6b (미커밋 `12/04`, 사진 확인 대기):** 가장자리 기준(1367 이상·태블릿) · 휴대폰 B안(캐릭터 표시) · 아래 가림 정확히 ·
+    상단 레벨 버튼 정수 위치(NOTES "Header & responsive layout").
+  - **D98-6c (미커밋 `12/04`):** 편집기 선 넘기 튐 0(끄는 동안 기준 고정, 놓을 때 다시 정함, 빈 띠는 `side`·`floor` 저장) · 예시 3쪽 = 5월
+    배치로 바꾸는 운영 SQL 준비만(`docs/worker-briefs/2026-12-04-d98-6c-*`, 푸시 뒤 빅웨이브 실행).
+
 ## Entries moved out of PROJECT_MEMORY.md (`2026-12-02` D98, verbatim)
 
 > Moved to keep PROJECT_MEMORY.md under 6,000 (D98 line added). Live state then: `e77cfd5`.
