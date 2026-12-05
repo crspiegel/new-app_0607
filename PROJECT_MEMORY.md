@@ -17,7 +17,7 @@ History, old backlog, open questions → `docs/PROJECT_MEMORY-archive.md`. Doc m
 
 ## ⏳ In-progress work
 
-Live = **`8a441b8`** (`2026-12-04`: D98 레벨 배경 시험 5월 4쪽; D97 `e77cfd5` 표지 webp→jpg; `65974f8` 게임 창 microphone). Older: archive.
+Live = **`451f001`** (`2026-12-04`: D98-6b·6c; `8a441b8` D98 레벨 배경 시험 5월 4쪽; D97 `e77cfd5` 표지 webp→jpg; `65974f8` 게임 창 microphone). Older: archive.
 
 - **교사자료실 게시판** (briefs `11-03`~`11-07`): live, 게시판 켬, 레벨별 자료실 켜짐. 2차-1 · 2차-2
   (글꼴 `board_font_ko/en`, 로그인 끝남 안내) · 이름 변경 '레벨별 자료실' · D77 나눔스퀘어라운드(굵게 EB) live. NOTES "수정 2차"~.
@@ -26,10 +26,8 @@ Live = **`8a441b8`** (`2026-12-04`: D98 레벨 배경 시험 5월 4쪽; D97 `e77
 - **D94 3.5 SQL 2** (live `11/30`) `migration.sql` 맨 끝 블록(레벨 CHECK · 옛 함수·`grade`·`profile` 삭제 · 권한 정리) + 옛 키 읽기
   제거. NOTES "SQL 2".
 - **D95 Bunny** (live `2026-11-30`: 운영 SQL 3단계 통과 + 푸시) kind `bunny`, `bunnyPlayer`, 기록 + SQL, 관리자 문구. NOTES "Bunny".
-- **D98 레벨 공통 배경 시험** (live `12/04` `8a441b8`) 5월 4쪽(운영 SQL·편집 끝), 편집기 '책 캐릭터' 18장, 월 행이 레벨 기본값을 가림.
-  **D98-6b·6c (`12/04`):** 가장자리 기준(1367 이상·태블릿) · 아래 가림 669px · 휴대폰 B안(캐릭터 표시) · 상단 레벨 버튼 정수 위치 ·
-  편집기 튐 0(빈 띠는 `side`·`floor` 저장). 다음 = 운영 SQL 예시 3쪽 ← 5월(`docs/worker-briefs/2026-12-04-d98-6c-*`, 빅웨이브) →
-  10쪽 전체. NOTES "레벨 공통 배경 시험".
+- **D98 끝 (`12/05`):** 레벨 공통 배경 10쪽(레벨 기본값 = 5월 배치, 편집기 '책 캐릭터' 18장), 운영 page2 = 레벨 기본값만(월 행 0) →
+  배경 변경은 [레벨 기본값으로 저장] 한 번. 세로 짧은 노트북의 가운데 아래 일부 가림은 그대로 둠. NOTES "레벨 공통 배경 시험".
 
 - **TPS requests (10/20 meeting)** — review · plan `docs/superpowers/{specs,plans}/2026-10-22-tps-requests-*.md`.
   Phase 1, 2A, 2B, 3A, **3B live**: "LMS (Phase 3B)"

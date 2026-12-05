@@ -192,10 +192,6 @@ async function renderBgLibrary() {
 const BG_CHAR_LIST = "/assets/bg-characters/characters.json";
 let bgCharacters = null; // loaded once, on the first opening of the editor
 
-// Trial only (May pages, D98-6): remove with #bgTrialNote in index.html.
-document.querySelector("#bgTrialNote").textContent =
-  "5월 시험 중: 이 쪽만 바꾸려면 [이 월에만 저장]을 누르세요. [레벨 기본값으로 저장]은 다른 달에도 퍼집니다.";
-
 async function loadBgCharacters() {
   const response = await window.fetch(BG_CHAR_LIST);
   if (!response.ok) throw new Error(`characters.json ${response.status}`);

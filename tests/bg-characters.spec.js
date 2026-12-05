@@ -350,6 +350,11 @@ test.describe("D98 background characters", () => {
       JSON.parse(JSON.stringify(bgEdit.data.elements)),
     );
     const box = await shells.nth(0).boundingBox();
+    await expectOnTop(
+      page,
+      { x: box.x + box.width / 2, y: box.y + box.height / 3 },
+      '#pageBgLayer .bg-edit-el[data-bg-index="0"]',
+    );
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 3, {
@@ -370,6 +375,11 @@ test.describe("D98 background characters", () => {
       )
       .toBe(true);
     const hb = await handle.boundingBox();
+    await expectOnTop(
+      page,
+      { x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 },
+      "#pageBgLayer .bg-edit-el.selected .bg-edit-resize",
+    );
     await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
     await page.mouse.down();
     await page.mouse.move(hb.x + hb.width / 2 + 30, hb.y + hb.height / 2 + 30, {
@@ -735,6 +745,34 @@ test.describe("D98 background characters", () => {
     await page.locator("#bgEditFab").click();
     await expect(page.locator("#bgEditorPanel")).toBeVisible();
   }
+  // D98-7 — the docked panel stands over the right edge (1366, 1920): drag it
+  // by its header to `left`, as an editor user does, before pressing there.
+  async function movePanelTo(page, left) {
+    const panel = page.locator("#bgEditorPanel");
+    const head = panel.locator(".bg-editor-head");
+    const hb = await head.boundingBox();
+    await head.hover({ position: { x: 12, y: 12 } });
+    await page.mouse.down();
+    await page.mouse.move(left + 12, hb.y + 12, { steps: 4 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => Math.round((await panel.boundingBox()).x))
+      .toBe(left);
+  }
+  // The topmost thing at the press point must be what the test means to
+  // press, not the panel over it (D98-7: a drag at 1920 had been pressing
+  // the docked panel and passed by chance).
+  async function expectOnTop(page, point, selector) {
+    const top = await page.evaluate(
+      ([x, y, sel]) => {
+        const el = document.elementFromPoint(x, y);
+        if (el && el.closest(sel)) return "ok";
+        return el ? `${el.tagName}.${el.className}` : "nothing";
+      },
+      [point.x, point.y, selector],
+    );
+    expect(top, `pressed at ${point.x},${point.y}: ${selector}`).toBe("ok");
+  }
 
   test("the editor shows each element at the size and place the page shows, at every width, and saves the stored values", async ({
     page,
@@ -910,6 +948,11 @@ test.describe("D98 background characters", () => {
         x: Math.round(before.x + before.width / 2),
         y: Math.round(before.y + before.height / 2),
       };
+      await expectOnTop(
+        page,
+        grab,
+        '#pageBgLayer .bg-edit-el[data-bg-index="0"]',
+      );
       await page.mouse.move(grab.x, grab.y);
       await page.mouse.down();
       await page.mouse.move(grab.x + 60, grab.y - 45, { steps: 3 });
@@ -960,6 +1003,7 @@ test.describe("D98 background characters", () => {
         x: Math.round(hb.x + hb.width / 2),
         y: Math.round(hb.y + hb.height / 2),
       };
+      await expectOnTop(page, p0, "#pageBgLayer .bg-edit-resize");
       await page.mouse.move(p0.x, p0.y);
       await page.mouse.down();
       await page.mouse.move(p0.x + 20, p0.y - 24, { steps: 3 });
@@ -1185,23 +1229,43 @@ test.describe("D98 background characters", () => {
     await page.waitForFunction(() => window.craBg && window.craBg.settled);
     await resizeTo(page, 1920, 1080);
     await openEditor(page);
-    // The left picture (0) and the right one (2), both on the floor.
-    for (const [index, dx, dy] of [
-      [0, 70, -30],
-      [2, -50, -20],
+    // Clear of every picture here: the cover ends at 457px, December starts
+    // at 1006px.
+    await movePanelTo(page, 560);
+    // The left picture (0) and the right one (2), both on the floor. The
+    // right one is grabbed at a fifth of its width: the tall Beginner picture
+    // (4) stands over its middle.
+    for (const [index, dx, dy, along] of [
+      [0, 70, -30, 0.5],
+      [2, -50, -20, 0.2],
     ]) {
       const shell = `#pageBgLayer .bg-edit-el[data-bg-index="${index}"]`;
       await loaded(page, `${shell} img`);
       const b = await page.locator(shell).boundingBox();
       const grab = {
-        x: Math.round(b.x + b.width / 2),
+        x: Math.round(b.x + b.width * along),
         y: Math.round(b.y + b.height / 2),
       };
+      await expectOnTop(page, grab, shell);
       await page.mouse.move(grab.x, grab.y);
       await page.mouse.down();
       await page.mouse.move(grab.x + dx, grab.y + dy, { steps: 3 });
+      const held = await page.locator(shell).boundingBox();
       await page.mouse.up();
       await loaded(page, `${shell} img`);
+      const dropped = await page.locator(shell).boundingBox();
+      // Recorded for the report, not checked: how far the picture missed
+      // the pointer while held, and how far it moved on the drop.
+      test.info().annotations.push({
+        type: "drag 1920",
+        description: `picture ${index}: follow ${Math.max(
+          Math.abs(held.x - b.x - dx),
+          Math.abs(held.y - b.y - dy),
+        ).toFixed(2)}px, drop ${Math.max(
+          Math.abs(dropped.x - held.x),
+          Math.abs(dropped.y - held.y),
+        ).toFixed(2)}px`,
+      });
     }
     const dragged = await page.evaluate(edgeLayout, ".bg-edit-el");
     page.once("dialog", (dialog) => dialog.dismiss());
@@ -1263,6 +1327,11 @@ test.describe("D98 background characters", () => {
       x: Math.round(centre(before).x),
       y: Math.round(centre(before).y),
     };
+    await expectOnTop(
+      page,
+      grab,
+      `#pageBgLayer .bg-edit-el[data-bg-index="${index}"]`,
+    );
     await page.mouse.move(grab.x, grab.y);
     await page.mouse.down();
     let jump = 0;
@@ -1352,10 +1421,9 @@ test.describe("D98 background characters", () => {
     ]) {
       await resizeTo(page, width, height);
       await openEditor(page);
-      // The panel stands over the right side at 1920: let the pointer through.
-      await page.evaluate(() => {
-        bgPanel.style.pointerEvents = "none";
-      });
+      // The panel stands over the right side: move it to the middle, clear
+      // of the three pictures (only the drops land under it).
+      await movePanelTo(page, Math.round(width / 2 - 160));
       const frame = await page
         .locator("#pageBgLayer .page-bg-el-frame")
         .boundingBox();
@@ -1376,6 +1444,10 @@ test.describe("D98 background characters", () => {
             : box.y + box.height / 2,
         };
         const result = await dragInSteps(page, index, to);
+        test.info().annotations.push({
+          type: "drag",
+          description: `${at}: jump ${result.jump.toFixed(2)}px, drop ${result.drop.toFixed(2)}px`,
+        });
         expect(result.jump, `${at}: jump while dragging`).toBeLessThan(1);
         expect(result.drop, `${at}: moved after the drop`).toBeLessThanOrEqual(
           1,
@@ -1395,9 +1467,6 @@ test.describe("D98 background characters", () => {
         expect(result.item.floor, `${at}: floor`).toBe(expected.floor);
         if (width === 1920) dropped1920.push(result.item);
       }
-      await page.evaluate(() => {
-        bgPanel.style.pointerEvents = "";
-      });
       await page.locator("#bgEditorClose").click();
       await page.locator("#bgEditorClose").click();
       await expect(page.locator("#bgEditorPanel")).toBeHidden();
@@ -1461,10 +1530,9 @@ test.describe("D98 background characters", () => {
         "옮긴 뒤 노트북·큰 모니터 등 다른 화면에서도 버튼·표지를 가리지 않는지 확인하세요.",
       ),
     ).toBeVisible();
-    await expect(page.locator("#bgTrialNote")).toBeVisible();
-    await expect(page.locator("#bgTrialNote")).toHaveText(
-      "5월 시험 중: 이 쪽만 바꾸려면 [이 월에만 저장]을 누르세요. [레벨 기본값으로 저장]은 다른 달에도 퍼집니다.",
-    );
+    // The May-trial note is gone (D98-7: level backgrounds on all 10 months).
+    await expect(page.locator("#bgTrialNote")).toHaveCount(0);
+    await expect(page.getByText("5월 시험 중")).toHaveCount(0);
 
     // Opening the editor lists the uploads (Storage) as before; from here on
     // the group itself asks Supabase nothing.
