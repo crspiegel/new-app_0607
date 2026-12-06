@@ -380,8 +380,8 @@ test("app-download buttons clear the white wave at every width", async ({
   for (const width of [320, 390, 768, 800, 900, 1024, 1180, 1366, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => document.fonts.ready);
-    // The character rig reflows the grid a beat after a resize; measure the
-    // settled layout, not the intermediate one.
+    // The hero scene (D102) re-lays itself out a frame after a resize;
+    // measure the settled layout, not the intermediate one.
     await page.waitForTimeout(250);
     const clearance = await page.evaluate(HERO_CLEARANCE);
     expect(clearance, `width ${width}`).toBeGreaterThan(8);

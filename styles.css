@@ -684,11 +684,6 @@ body.login-active main {
    1346px of travel → 0px) while the mode class and every other value still
    looked correct, which made it very hard to spot. If reduced motion has to be
    honoured again, hang it off an admin option rather than an override here. */
-/* Only the visible slide should burn CPU on the character rig animation. */
-.hero-slide:not(.is-active) .hero-rig,
-.hero-slide:not(.is-active) .hero-rig-part {
-  animation-play-state: paused;
-}
 .hero-banner-img {
   display: block;
   width: 100%;
@@ -723,9 +718,10 @@ body.login-active main {
   position: relative;
   /* No z-index here on purpose: the grid must NOT create a stacking context,
      so .hero-copy (z-index:3) can sit ABOVE the white wave (z-index:2) while
-     .hero-stage / .hero-image (z-index:1) sit BELOW it — i.e. the characters
+     .hero-scene (z-index:1) sits BELOW it — i.e. the characters
      emerge from behind the white curve, but the app-download buttons stay on
-     top of it. */
+     top of it. (Since the banner carousel the whole slide layer is z1 under
+     the wave, so the copy now clears the curve by position — NOTES.) */
   height: 100%;
   min-height: 0;
   align-items: stretch;
@@ -754,48 +750,43 @@ body.login-active main {
 }
 
 .hero-copy h1,
-.hero-copy p,
-.app-downloads {
+.hero-copy p {
   animation: heroTextRise 720ms ease both;
 }
 
-/* Hero title: animate word-by-word instead of as one block. */
+/* The title words and the two app buttons are revealed by hero-scene.js on
+   the story scene's timeline (D102), one word per character. */
 #homeTitle {
   animation: none;
 }
 
 .hero-word {
   display: inline-block;
-  opacity: 0;
-  animation: heroWordIn 600ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
-/* Sequential reveal: each word starts ~0.17s after the previous. */
-.hero-word:nth-child(1) {
-  animation-delay: 0.05s;
-}
-.hero-word:nth-child(2) {
-  animation-delay: 0.22s;
-}
-.hero-word:nth-child(3) {
-  animation-delay: 0.39s;
-}
-.hero-word:nth-child(4) {
-  animation-delay: 0.56s;
+/* Held hidden from the FIRST paint until hero-scene.js takes over: the script
+   runs only after the CDN scripts above it, so without this the title would
+   show, then vanish when the intro starts. .hero-scene-live (added by the
+   script) drops the hold at once. It is also the no-script fallback: the hold
+   simply ends after ~2.3s and everything shows. Buttons stay clickable while
+   hidden (opacity only). */
+.hero-word,
+.hero-slide--default .app-download-button {
+  animation: heroSceneHold 2600ms linear;
 }
 
-@keyframes heroWordIn {
-  0% {
+.hero-scene-live .hero-word,
+.hero-scene-live .app-download-button {
+  animation: none;
+}
+
+@keyframes heroSceneHold {
+  0%,
+  88% {
     opacity: 0;
-    transform: translate3d(0, 26px, 0);
-  }
-  60% {
-    opacity: 1;
-    transform: translate3d(0, -6px, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -812,7 +803,6 @@ body.login-active main {
   flex-wrap: wrap;
   gap: 14px;
   margin-top: 30px;
-  animation-delay: 280ms;
 }
 
 .app-download-button {
@@ -957,128 +947,90 @@ p {
   color: var(--muted-ink);
 }
 
+/* Empty since D102: it only keeps the picture column of the grid (so the copy
+   column — and the title wrapping — stay exactly as before) and, on phones,
+   reserves the scene's height under the buttons (see the <=767 block). */
 .hero-stage {
-  position: relative;
-  display: grid;
-  height: 100%;
   min-width: 0;
   min-height: 0;
-  place-items: center;
-  overflow: visible;
 }
 
-/* Hero character rig: the base layer + cut-out parts (waving arm, two heads)
-   are stacked; .hero-rig is the sized/positioned element that carries the gentle
-   whole-character float, while each part oscillates around its joint on top
-   (e-book / InDesign style subtle motion). */
-.hero-rig {
-  position: relative;
+/* Story scene (hero-scene.js, D102): one absolutely positioned layer over the
+   whole .hero-grid (= the title's content box, so the cast keeps its distance
+   to the title at every width). It lives in the default slide, so it sits
+   UNDER the white wave (z2) and under .hero-copy (z3) — feet tuck behind the
+   curve, the seagull passes behind the title. The script sets every
+   left/top/height (feet on the wave) and shows the layer once laid out; with
+   no script the layer simply stays hidden. */
+.hero-scene {
+  position: absolute;
+  inset: 0;
   z-index: 1;
-  /* Anchor to the top of the hero with a fixed 30px gap, and let the image grow
-     down toward the hero bottom (max-height = full height minus that 30px gap)
-     so it scales up to nearly the top boundary. */
-  align-self: start;
-  width: min(390px, 82%);
-  max-height: calc(100% - 30px);
-  margin-top: 30px;
-  margin-bottom: 0;
-  filter: drop-shadow(0 22px 18px rgba(3, 29, 64, 0.2));
-  transform: rotate(-2deg);
-  animation: heroImageFloat 4.33s ease-in-out infinite;
-  will-change: transform;
+  pointer-events: none;
+  visibility: hidden;
 }
 
-.hero-rig .hero-image {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
+.hero-scene.is-ready {
+  visibility: visible;
 }
 
-/* Each cut-out part overlays the base exactly (same full-canvas PNG) and rotates
-   around its joint. transform-origin = joint position as % of the artwork. */
-.hero-rig-part {
+.hero-scene-el {
   position: absolute;
   top: 0;
   left: 0;
-  width: 100%;
-  height: auto;
-  pointer-events: none;
+  z-index: 2;
+  transform-origin: 50% 100%;
+  will-change: transform;
 }
 
-/* Dad's raised arm — wave, pivot at the shoulder. */
-.hero-rig-f-arm {
-  transform-origin: 25.4% 39.8%;
-  animation: heroWave 1.73s ease-in-out infinite;
+.hero-scene-in {
+  height: 100%;
+  transform-origin: 50% 100%;
 }
 
-/* Girl's extended arm — gentler wave, pivot at her shoulder. */
-.hero-rig-d-arm {
-  transform-origin: 79% 62.2%;
-  animation: heroWaveSmall 2.07s ease-in-out infinite;
+.hero-scene-el picture {
+  display: block;
+  height: 100%;
 }
 
-/* Dad's head — sway, pivot at the neck. */
-.hero-rig-f-head {
-  transform-origin: 33.7% 28%;
-  animation: heroSway 2.27s ease-in-out infinite;
+.hero-scene-el img {
+  display: block;
+  width: auto;
+  height: 100%;
+  user-select: none;
 }
 
-/* Girl's head — sway (opposite phase), pivot at the neck. */
-.hero-rig-d-head {
-  transform-origin: 74.1% 61.8%;
-  animation: heroSwayAlt 2s ease-in-out infinite;
+/* Paint order from the prototype: sun at the back, boy and dog in front,
+   the seagull above the cast (still under the title). */
+.hero-scene-el[data-k="sun"] {
+  z-index: 1;
 }
 
-@keyframes heroWave {
-  0%,
-  100% {
-    transform: rotate(-9deg);
-  }
-  50% {
-    transform: rotate(9deg);
-  }
+.hero-scene-el[data-k="boy"],
+.hero-scene-el[data-k="dog"] {
+  z-index: 3;
 }
 
-@keyframes heroWaveSmall {
-  0%,
-  100% {
-    transform: rotate(6deg);
-  }
-  50% {
-    transform: rotate(-6deg);
-  }
+.hero-scene-el[data-k="seagull"] {
+  z-index: 4;
 }
 
-@keyframes heroSway {
-  0%,
-  100% {
-    transform: rotate(-3deg);
-  }
-  50% {
-    transform: rotate(3deg);
-  }
+.hero-scene-el[data-k="seagull"] img {
+  transform-origin: 50% 55%;
 }
 
-@keyframes heroSwayAlt {
-  0%,
-  100% {
-    transform: rotate(3deg);
-  }
-  50% {
-    transform: rotate(-3deg);
-  }
-}
-
-@keyframes heroImageFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(-2deg);
-  }
-
-  48% {
-    transform: translate3d(10px, -13px, 0) rotate(1deg);
-  }
+/* Light from the boy's book; size and place are set by the script. */
+.hero-scene-glow {
+  position: absolute;
+  z-index: 3;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 250, 210, 0.95),
+    rgba(255, 236, 150, 0.45) 45%,
+    rgba(255, 236, 150, 0) 70%
+  );
+  opacity: 0;
 }
 
 @keyframes heroTextRise {
@@ -2201,14 +2153,6 @@ body:not(.subpage-active) main {
   .hero-copy {
     padding-bottom: 200px;
   }
-
-  .hero-stage {
-    place-items: center end;
-  }
-
-  .hero-rig {
-    width: min(330px, 100%);
-  }
 }
 
 @media (min-width: 768px) and (max-width: 960px) {
@@ -2355,18 +2299,14 @@ body:not(.subpage-active) main {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Text entrance animations still respect reduced-motion. The hero character
-     rig (float + arm/head sway) is intentionally exempt — per request it should
-     animate regardless of the OS "reduce motion" setting. */
+  /* Text entrance animations still respect reduced-motion. The hero story
+     scene (hero-scene.js) with its title words and app buttons is
+     intentionally exempt — per request (10/21, kept for D102) it plays
+     regardless of the OS "reduce motion" setting. */
   .hero-copy .eyebrow,
-  .hero-copy p,
-  .app-downloads {
+  .hero-copy p {
     animation: none;
   }
-
-  /* The hero title's word-by-word reveal is intentionally exempt (like the
-     character rig) — per request it should play regardless of "reduce motion".
-     Leaving its animation on also keeps the words visible (opacity 0 -> 1). */
 }
 
 @media (max-width: 1023px) {
@@ -2670,27 +2610,13 @@ body:not(.subpage-active) main {
     font-size: 40px;
   }
 
+  /* Room for the scene under the buttons. The cast scales with the width
+     (MODES.ph x width/390) while the wave stays 96px, hence a fixed part plus
+     a width part: 390 -> 189px, the same height the old character image took,
+     so the phone hero keeps its height. */
   .hero-stage {
-    position: static;
-    right: auto;
-    bottom: auto;
-    z-index: 1;
     width: 100%;
-    height: auto;
-    min-height: 0;
-    place-items: center;
-    pointer-events: auto;
-  }
-
-  .hero-rig {
-    width: min(185px, 50%);
-    max-height: none;
-    margin: 0;
-    opacity: 1;
-  }
-
-  .hero-rig .hero-image {
-    max-height: none;
+    height: calc(80px + 28vw);
   }
 
   .content-v2-inner {

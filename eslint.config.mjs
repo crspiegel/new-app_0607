@@ -145,6 +145,24 @@ export default [
       "no-undef": "error",
     },
   },
+  // hero-scene.js: the home hero story scene (D102), a classic script after
+  // hero-banner.js. It only reads the DOM the other scripts write, so it needs
+  // no cross-file globals.
+  {
+    files: ["hero-scene.js"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "script",
+      globals: {
+        document: "readonly",
+        window: "readonly",
+      },
+    },
+    rules: {
+      "no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      "no-undef": "error",
+    },
+  },
   // teacher-resources.js: classic script after app.js (same shared scope).
   {
     files: ["teacher-resources.js"],

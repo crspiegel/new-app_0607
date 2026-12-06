@@ -644,8 +644,9 @@ window.Vimeo.Player` since the SDK loads async and may be absent (offline / head
 - **Hero buttons ABOVE the wave, image BEHIND it.** `.hero-wave` is `z-index:2`, a sibling of
   `.hero-grid`. The trick: **`.hero-grid` must NOT have a z-index** (so it creates no stacking
   context), and its children compete directly with the wave — `.hero-copy{z-index:3}` (text + app
-  buttons on top of the white curve) and `.hero-image` / mobile `.hero-stage` at `z-index:1`
-  (characters tuck behind it). ⚠ Do NOT raise `.hero-grid` itself (an earlier attempt set it to
+  buttons on top of the white curve) and the picture layer at `z-index:1` (characters tuck behind
+  it) — since D102 (12/06) that is `.hero-scene` (absolute over the whole grid); `.hero-stage` is
+  now an empty box that only keeps the grid's picture column (and the phone height). ⚠ Do NOT raise `.hero-grid` itself (an earlier attempt set it to
   `z-index:3`) — that lifts the image above the wave too, so the characters stop emerging from behind
   the white curve. With this split, a tall copy column (tablet landscape) still keeps the buttons
   visible because they sit above the wave by z-index, not by vertical space.
@@ -830,6 +831,48 @@ display:flex; flex-direction:column; justify-content:center}` so content fills +
 Junction`)으로 연결 → 그 폴더에서 Vite·시험. 끝나면 **junction을 먼저 `cmd /c rmdir <폴더>\node_modules`로 지운 뒤**(`/s` 없이 = 링크만)
   `git worktree remove --force` — 순서를 바꾸면 진짜 `node_modules`가 지워질 수 있다(`2026-11-30` D87 ④⑥ 비교에 씀).
 
+## 흔들리는 시험 관찰 (11/09~12/06)
+
+`.claude/WORKLOG.md` 열린 과제에서 옮김(`2026-12-05`, PM 지시서 D100, 글은 그대로). 판정 = PM 결정 D34(무변경 단독 재실행 3/3이면 흔들림).
+
+- [ ] 화면 비교(`board-visual`) 몇 px 글자 번짐 흔들림 — **`49bf605` 그대로인 사본에서도 3번 중 2번 실패**(11/09). D34대로 재실행.
+      11/10 학생 페이지 375·1366도 같은 흔들림(단독 3/3). 11/15 D92 전체 실행에서 학생 페이지 beginner-3-book-1 1366 1회(202px, 단독 3/3,
+      PM: 기존 흔들림으로 보고 진행) — 학생 페이지 흔들림 누적 2회째. [ ] `lms-3b-sql` "fresh install" 전체 실행 중 작업자 비정상 종료 1회(11/10,
+      0x80000003, 단독 3/3) — 메모리 부족 의심, 다시 보이면 기록. 11/30 `resource-board-sql` "admin writes"에서 2회째(같은 오류, 단독 3/3).
+      12/01 전체 qa: 화면 비교 페이지2 beginner 375·level-3 1366 각 1회 + `resource-board` "board font" `page.reload` 30초 시간 초과 1회
+      (모두 무변경 단독 3/3). **흔들림 관찰(12/03 D98-6 전체 qa):** `board-visual` "페이지2 level-1 March @812x375" 첫 실행 1회만 실패
+      (311픽셀, 비율 0.01 — 화면 비교 차이), 무변경 단독 3/3 → PM 12/03 지시로 흔들림 인정.
+      **12/06 D102 전체 qa:** `admin-routes` "D87 ⑦"이 `page.goto` 30초 시간 초과 1회(단독 1개 약 6초), 무변경 단독 3/3.
+      같은 때 Stop 훅 `npm run check`의 prettier가 0xC0000409로 비정상 종료 1회(qa와 동시 실행, 다시 돌리면 통과).
+
+## 메인 히어로 이야기책 장면 (`hero-scene.js`, D102 `2026-12-06`)
+
+- **기준 상자 함정: `.hero-grid` 자체가 `.section-inner`다**(`class="section-inner hero-grid"`,
+  `position:relative`). 그래서 `.hero-scene`(absolute)의 0점은 **패딩 가장자리**(1366에서 x 135)이고
+  제목은 **내용 가장자리**(x 203)에서 시작한다. PC 배치는 `.hero-copy`의 왼쪽을 기준으로 잡는다 —
+  그리드 왼쪽을 쓰면 캐스트가 68px 어긋난다(실제로 한 번 틀림).
+- **위치는 `offsetLeft/offsetTop` 사슬로 잰다**(`getBoundingClientRect` 아님): 배너 슬라이드 전환·등장
+  transform 중에도 값이 흔들리지 않는다.
+- **글자·버튼은 CSS로 먼저 숨긴다.** `.hero-word`·기본 슬라이드 `.app-download-button`에
+  `heroSceneHold`(2.6초 투명 → 보임)를 걸어 첫 화면부터 JS가 넘겨받기 전까지 가리고,
+  `.hero-scene-live`가 붙으면 끈다. JS가 없거나 늦으면 2.6초 뒤 저절로 보인다. opacity만 바뀌므로
+  버튼은 보이기 전에도 눌린다.
+- **Web Animations 규칙:** `fill:"backwards"`(끝 상태 = 요소 자신의 CSS → 버튼 hover transform이
+  계속 동작). 장면 시간으로 건너뛸 때 **이미 끝난 애니메이션은 `cancel()`해서 목록에서 뺀다** —
+  남겨 두면 멈춤 뒤 `play()`가 끝난 애니메이션을 처음부터 다시 튼다. 멈춤 = 실행 중인 것만
+  `pause()`, 재개 = 멈춘 것만 `play()`(`hero-cast-v1`과 같은 규칙). `pause()`는 다음 프레임에
+  걸리므로 시계가 한 프레임(~17ms) 더 간다 — 시험은 한 박자 뒤에 읽는다.
+- **휴대폰·태블릿이 PC 전용 그림을 안 받게:** 코끼리·카멜레온·강아지는 `<picture>`에
+  `<source media="(max-width:1023px)" srcset="data:image/gif…(1x1)">`. 그래서 "깨진 그림" 판정은
+  `complete && naturalWidth === 0`(1x1 자리표시는 1). 빠른 실패는 스크립트보다 먼저 올 수 있어
+  `error` 이벤트만 믿지 말고 시작할 때도 확인한다.
+- **Playwright `animations:"disabled"`**는 끝이 있는 WAAPI를 끝으로 보내고 무한 반복(갈매기·흔들림)은
+  취소한다 → `home-1366x900` 기준 사진 = 끝 장면, 갈매기 없음. 그림 8장 로드를 기다린 뒤 찍는다.
+- **이전부터 있던 문제(고치지 않음):** 1181~약 1215px에서 제목이 4줄, 앱 버튼이 2줄이 되어 아래
+  버튼이 흰 물결 밑에 깔린다(D102 전 측정에서도 같음). smoke의 버튼 여유 시험은 1180·1366만 본다.
+- 그림 원본 `assets/hero-rig-*.png`는 지우지 않았다(나중에 정리). 사진 도구
+  `docs/worker-briefs/2026-12-06-hero-scene-screenshots.mjs`(로컬).
+
 ## 히어로 배너 캐러셀 (`hero-banner.js`)
 
 - **흰 곡선은 슬라이드 밖 고정 레이어다 (`2026-08-02`).** `.hero-section` 안에서
@@ -861,6 +904,7 @@ Junction`)으로 연결 → 그 폴더에서 Vite·시험. 끝나면 **junction�
   버튼 x범위의 곡선 y를 구할 것(테스트에 `HERO_CLEARANCE` 헬퍼로 구현됨).
   ⚠ **측정 전 `document.fonts.ready` + 리사이즈 후 안정화 대기 필수** — 폰트 로딩과 캐릭터
   리그 리플로우 때문에 값이 최대 20px까지 흔들린다(이 때문에 초기 측정이 잘못 나왔었다).
+  (리그는 D102에서 `hero-scene.js` 장면으로 바뀜 — 장면도 리사이즈 한 프레임 뒤에 다시 놓인다.)
 - **타이머 정지는 app.js를 안 건드리고 `body[data-screen]` MutationObserver로.**
   `showScreen()`이 이미 이 속성을 쓴다. `visibilitychange`도 같은 핸들러를 재사용한다.
 - `site_settings.hero_banner` jsonb — `mode`/`interval`/`focus`는 전부 화이트리스트 폴백

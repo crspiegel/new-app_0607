@@ -17,17 +17,16 @@ History, old backlog, open questions → `docs/PROJECT_MEMORY-archive.md`. Doc m
 
 ## ⏳ In-progress work
 
-Live = **`451f001`** (`2026-12-04`: D98-6b·6c; `8a441b8` D98 레벨 배경 시험 5월 4쪽; D97 `e77cfd5` 표지 webp→jpg; `65974f8` 게임 창 microphone). Older: archive.
+Live = **`62aa164`** (`2026-12-05`: D98-7 편집기 시험 안내 삭제; `451f001` D98-6b·6c; `8a441b8` D98 레벨 배경 시험 5월 4쪽; D97 `e77cfd5` 표지 webp→jpg). Older: archive.
 
 - **교사자료실 게시판** (briefs `11-03`~`11-07`): live, 게시판 켬, 레벨별 자료실 켜짐. 2차-1 · 2차-2
   (글꼴 `board_font_ko/en`, 로그인 끝남 안내) · 이름 변경 '레벨별 자료실' · D77 나눔스퀘어라운드(굵게 EB) live. NOTES "수정 2차"~.
   D81 ZIP · D82 하루 1,000 · D85 목록 정돈 live `11/09` (archive).
 - D87~D89 뒤로·앞으로, D93 가이드 사진 → archive (`11/30`); D90·D91 학생 활동 → archive (`12/02`).
-- **D94 3.5 SQL 2** (live `11/30`) `migration.sql` 맨 끝 블록(레벨 CHECK · 옛 함수·`grade`·`profile` 삭제 · 권한 정리) + 옛 키 읽기
-  제거. NOTES "SQL 2".
 - **D95 Bunny** (live `2026-11-30`: 운영 SQL 3단계 통과 + 푸시) kind `bunny`, `bunnyPlayer`, 기록 + SQL, 관리자 문구. NOTES "Bunny".
 - **D98 끝 (`12/05`):** 레벨 공통 배경 10쪽(레벨 기본값 = 5월 배치, 편집기 '책 캐릭터' 18장), 운영 page2 = 레벨 기본값만(월 행 0) →
   배경 변경은 [레벨 기본값으로 저장] 한 번. 세로 짧은 노트북의 가운데 아래 일부 가림은 그대로 둠. NOTES "레벨 공통 배경 시험".
+- **D101** (`12/05`, PM live SQL, verify 7/7): 14 labels — L1 SONG → book titles, L3 → cover spelling. Song videos: TPS links them itself (not ours).
 
 - **TPS requests (10/20 meeting)** — review · plan `docs/superpowers/{specs,plans}/2026-10-22-tps-requests-*.md`.
   Phase 1, 2A, 2B, 3A, **3B live**: "LMS (Phase 3B)"
@@ -41,7 +40,7 @@ Live = **`451f001`** (`2026-12-04`: D98-6b·6c; `8a441b8` D98 레벨 배경 시�
     `2026-11-02`** (a slot = a file OR a Google Drive file ID; 월간 3~12월 + 3 new kinds = 62 slots, 2-column cards,
     month panel, admin level tabs).
 - **User:** iPhone real-device check (2B); Naver QR 70 codes (`qr/qr-list.csv`); TPS songs → own Vimeo.
-- **Home hero cast** stage 2 awaits a PM brief; local branch `hero-cast-v1` (no origin) — keep.
+- **Home hero motion** — D102 live (`12/06`): storybook scene `hero-scene.js` + `assets/hero-scene/` (8 webp), once per tab; old `assets/hero-rig-*.png` kept (tidy later). Keep `hero-cast-v1`.
 
 ## PM decisions (`2026-10-31`, D36–D40)
 

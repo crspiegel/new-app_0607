@@ -246,41 +246,134 @@
                     </div>
                   </div>
 
+                  <!-- Empty picture column: it keeps the copy column (and so the
+                       title wrapping) exactly as before, and on phones it
+                       reserves the scene's height under the buttons. -->
+                  <div class="hero-stage" aria-hidden="true"></div>
+                  <!-- Story scene (hero-scene.js, D102): one layer over the
+                       whole grid (= the title's content box), under the copy
+                       and the white wave. The three PC-only pictures get a
+                       1x1 stand-in below 1024px so phones never download
+                       them. -->
                   <div
-                    class="hero-stage"
-                    aria-label="Cambridge Reading Adventures characters"
+                    class="hero-scene"
+                    id="heroScene"
+                    role="img"
+                    aria-label="Story characters from Cambridge Reading Adventures"
                   >
-                    <div class="hero-rig">
-                      <img
-                        class="hero-image"
-                        src="assets/hero-rig-base.png"
-                        alt="Builder dad and child from Cambridge Reading Adventures"
-                      />
-                      <img
-                        class="hero-rig-part hero-rig-f-arm"
-                        src="assets/hero-rig-f-arm.png"
-                        alt=""
-                        aria-hidden="true"
-                      />
-                      <img
-                        class="hero-rig-part hero-rig-d-arm"
-                        src="assets/hero-rig-d-arm.png"
-                        alt=""
-                        aria-hidden="true"
-                      />
-                      <img
-                        class="hero-rig-part hero-rig-f-head"
-                        src="assets/hero-rig-f-head.png"
-                        alt=""
-                        aria-hidden="true"
-                      />
-                      <img
-                        class="hero-rig-part hero-rig-d-head"
-                        src="assets/hero-rig-d-head.png"
-                        alt=""
-                        aria-hidden="true"
-                      />
+                    <div class="hero-scene-el" data-k="sun">
+                      <div class="hero-scene-in">
+                        <img
+                          src="assets/hero-scene/sun.webp"
+                          width="420"
+                          height="291"
+                          alt=""
+                          draggable="false"
+                        />
+                      </div>
                     </div>
+                    <div class="hero-scene-el" data-k="seagull">
+                      <div class="hero-scene-in">
+                        <img
+                          src="assets/hero-scene/seagull.webp"
+                          width="420"
+                          height="276"
+                          alt=""
+                          draggable="false"
+                        />
+                      </div>
+                    </div>
+                    <div class="hero-scene-el" data-k="lion">
+                      <div class="hero-scene-in">
+                        <img
+                          src="assets/hero-scene/lion.webp"
+                          width="285"
+                          height="420"
+                          alt=""
+                          draggable="false"
+                        />
+                      </div>
+                    </div>
+                    <div class="hero-scene-el" data-k="elephant">
+                      <div class="hero-scene-in">
+                        <picture>
+                          <source
+                            media="(max-width: 1023px)"
+                            srcset="
+                              data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
+                            "
+                          />
+                          <img
+                            src="assets/hero-scene/elephant.webp"
+                            width="409"
+                            height="420"
+                            alt=""
+                            draggable="false"
+                          />
+                        </picture>
+                      </div>
+                    </div>
+                    <div class="hero-scene-el" data-k="chameleon">
+                      <div class="hero-scene-in">
+                        <picture>
+                          <source
+                            media="(max-width: 1023px)"
+                            srcset="
+                              data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
+                            "
+                          />
+                          <img
+                            src="assets/hero-scene/chameleon.webp"
+                            width="336"
+                            height="420"
+                            alt=""
+                            draggable="false"
+                          />
+                        </picture>
+                      </div>
+                    </div>
+                    <div class="hero-scene-el" data-k="boy">
+                      <div class="hero-scene-in">
+                        <img
+                          src="assets/hero-scene/boy.webp"
+                          width="246"
+                          height="420"
+                          alt=""
+                          draggable="false"
+                        />
+                      </div>
+                    </div>
+                    <div class="hero-scene-el" data-k="tractor">
+                      <div class="hero-scene-in">
+                        <img
+                          src="assets/hero-scene/tractor.webp"
+                          width="433"
+                          height="360"
+                          alt=""
+                          draggable="false"
+                        />
+                      </div>
+                    </div>
+                    <div class="hero-scene-el" data-k="dog">
+                      <div class="hero-scene-in">
+                        <picture>
+                          <source
+                            media="(max-width: 1023px)"
+                            srcset="
+                              data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
+                            "
+                          />
+                          <img
+                            src="assets/hero-scene/dog.webp"
+                            width="202"
+                            height="420"
+                            alt=""
+                            draggable="false"
+                          />
+                        </picture>
+                      </div>
+                    </div>
+                    <div class="hero-scene-glow"></div>
                   </div>
                 </div>
               </div>
@@ -3055,6 +3148,7 @@
     <script src="app.js"></script>
     <script src="background-editor.js"></script>
     <script src="hero-banner.js"></script>
+    <script src="hero-scene.js"></script>
     <script src="teacher-resources.js"></script>
     <script src="resource-board.js"></script>
     <script src="resource-board-admin.js"></script>

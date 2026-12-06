@@ -183,6 +183,15 @@ test("홈 @1366x900", async ({ page }, info) => {
   await page.goto("/");
   await expect(page.locator("#homeTitle")).toBeVisible();
   await settle(page);
+  // D102 hero scene: its pictures are site files that load on their own
+  // clock — wait for all 8 so a late one never shows up as a pixel diff.
+  // animations: "disabled" then finishes the entrances (the end scene) and
+  // cancels the endless ones (seagull back off-screen left, no sway).
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("#heroScene img")].every(
+      (img) => img.complete && img.naturalWidth > 0,
+    ),
+  );
   await expect(page).toHaveScreenshot("home-1366x900.png", {
     ...SHOT,
     maxDiffPixels: 0,

@@ -5,6 +5,13 @@
 > updated to the current `D:\_TPS` root). The live, short status now lives in `PROJECT_MEMORY.md`.
 > Read this only when you need past history, rationale, or old session logs.
 
+## Entries moved out of PROJECT_MEMORY.md (`2026-12-06` D102, verbatim)
+
+> Moved to keep PROJECT_MEMORY.md under 6,000 (D102 hero line + D101 song decision). Live state then: `62aa164`.
+
+- **D94 3.5 SQL 2** (live `11/30`) `migration.sql` 맨 끝 블록(레벨 CHECK · 옛 함수·`grade`·`profile` 삭제 · 권한 정리) + 옛 키 읽기
+  제거. NOTES "SQL 2".
+
 ## Entries moved out of PROJECT_MEMORY.md (`2026-12-04` D98-6b/6c, verbatim)
 
 > Moved to keep PROJECT_MEMORY.md under 6,000 (D98-6b·6c line added). Live state then: `8a441b8`.
