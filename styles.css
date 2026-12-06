@@ -708,6 +708,12 @@ body.login-active main {
   fill: var(--canvas);
 }
 
+/* Two curves in one SVG (D103): the PC wave, and the phones'/tablets' round
+   hill (shown in the <= 1023 block). hero-scene.js reads whichever shows. */
+.hero-wave-ph {
+  display: none;
+}
+
 .hero-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -947,9 +953,10 @@ p {
   color: var(--muted-ink);
 }
 
-/* Empty since D102: it only keeps the picture column of the grid (so the copy
-   column — and the title wrapping — stay exactly as before) and, on phones,
-   reserves the scene's height under the buttons (see the <=767 block). */
+/* Empty since D102: it only keeps the picture column of the grid and, on
+   phones, reserves the scene's height under the buttons (see the <=767
+   block). Since D103 this column has no width floor; the title column has a
+   390px one instead (see the >=768 block). */
 .hero-stage {
   min-width: 0;
   min-height: 0;
@@ -986,11 +993,6 @@ p {
 .hero-scene-in {
   height: 100%;
   transform-origin: 50% 100%;
-}
-
-.hero-scene-el picture {
-  display: block;
-  height: 100%;
 }
 
 .hero-scene-el img {
@@ -2033,28 +2035,6 @@ body:not(.subpage-active) main {
     min-height: 0;
   }
 
-  .hero-section .section-inner {
-    height: var(--hero-height);
-    min-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-
-  .hero-grid {
-    grid-template-columns: minmax(0, 0.92fr) minmax(360px, 0.8fr);
-    gap: clamp(72px, 9vw, 150px);
-  }
-
-  .hero-stage {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .hero-copy {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
   .level-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 28px;
@@ -2073,6 +2053,41 @@ body:not(.subpage-active) main {
     align-items: center;
     justify-content: space-between;
     gap: 24px;
+  }
+}
+
+/* Home hero, side by side (PC, >= 1024px): the title column left, the
+   (empty) picture column right. Tablets 768-1023 stack instead (D103-2, the
+   768-1023 block below). */
+@media (min-width: 1024px) {
+  .hero-section .section-inner {
+    height: var(--hero-height);
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  /* D103: the title column keeps at least 390px. The picture column is
+     empty since D102 (the scene is one layer over the whole grid), yet its
+     360px floor took the title column down to 321-340px at 1181-1215: the
+     title ran to four lines and the buttons to two rows, under the wave.
+     Without that floor it is 379-385px at 1181-1200 — three lines, and the
+     Google Play button's right end still on the rising wave. The two lines
+     need ~386px, hence 390. From ~1216px up 0.92fr is wider than that anyway,
+     so 1366 / 1920 do not move. */
+  .hero-grid {
+    grid-template-columns: minmax(390px, 0.92fr) minmax(0, 0.8fr);
+    gap: clamp(72px, 9vw, 150px);
+  }
+
+  .hero-stage {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .hero-copy {
+    grid-column: 1;
+    grid-row: 1;
   }
 }
 
@@ -2118,7 +2133,12 @@ body:not(.subpage-active) main {
   .login-button {
     margin-left: auto;
   }
+}
 
+/* Home hero, 1024-1180 (iPad landscape): side by side like the PC, with a
+   wider title column and a smaller gap. (Was 768-1180 until D103-2; 768-1023
+   now stacks, see the next block.) */
+@media (min-width: 1024px) and (max-width: 1180px) {
   /* Hero: the desktop 360px image column + huge gap squeezes the copy on
      tablet landscape (text wraps tall and the buttons sink into the wave).
      Give the copy more room, shrink the gap, and push the image to the right
@@ -2130,8 +2150,9 @@ body:not(.subpage-active) main {
 
   /* .hero-copy now sits UNDER the white wave (the wave is a fixed layer above
      the slide layer), so the app-download buttons have to clear the curve on
-     their own. Two levers, both scoped to THIS 768–1180 range — desktop and
-     mobile already have 11–186px of clearance and must not move:
+     their own. Two levers, both scoped to THIS range (768–1180 until D103-2,
+     now 1024–1180 — the numbers below are kept so 1024–1180 does not move) —
+     desktop and mobile already have 11–186px of clearance and must not move:
 
      1. min-height instead of height. Around 768px the copy is simply taller
         than 434px, so the hero has to grow to make room. At 1024/1180 the
@@ -2152,6 +2173,51 @@ body:not(.subpage-active) main {
 
   .hero-copy {
     padding-bottom: 200px;
+  }
+}
+
+/* Home hero, tablets 768-1023 (D103-2): stacked like the phones (prototype
+   4th version, MODES.ph) at x1.5 — the title, the two app buttons in one
+   row (the sun peeks over Google Play from behind it), then the 8
+   characters on the round hill. Spacing = the phone's x1.5 where it is about
+   the scene; the title (49px) and buttons (160 x 58) keep the tablet sizes. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hero-section.section-blue,
+  .hero-section .section-inner {
+    height: auto;
+    min-height: 0;
+  }
+
+  /* Full width; the sides line up with the header's logo (38px, 34px up to
+     960 — that block below). */
+  .hero-section .section-inner {
+    width: 100%;
+    padding: 18px 38px;
+  }
+
+  .hero-grid {
+    height: auto;
+    gap: 21px;
+  }
+
+  .hero-copy {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  /* "Brighter Thinking Better / Learning", as on the phones: the short
+     second line leaves the sun's place over Google Play free. 600px holds
+     the first three words (~545px at 49px) but not the fourth. */
+  .hero-copy h1 {
+    max-width: 600px;
+  }
+
+  /* Room for the scene under the buttons: with the grid gap (21px) and the
+     bottom padding (18px) it is the phone's 243.75px x1.5 = 365.625px, so
+     the boy's head stays ~31px under the buttons, like the phone's 20.5 x1.5. */
+  .hero-stage {
+    width: 100%;
+    height: 326.625px;
   }
 }
 
@@ -2177,6 +2243,11 @@ body:not(.subpage-active) main {
   .login-button {
     width: 44px;
     height: 44px;
+  }
+
+  .hero-section .section-inner {
+    padding-right: 34px;
+    padding-left: 34px;
   }
 }
 
@@ -2310,6 +2381,21 @@ body:not(.subpage-active) main {
 }
 
 @media (max-width: 1023px) {
+  /* Phones and tablets (D103): the round hill instead of the PC wave, 120px
+     at 390 wide and growing with the width like the scene (at most x1.5 on
+     tablets, which are all past that: 180px; phones below). */
+  .hero-wave {
+    height: 180px;
+  }
+
+  .hero-wave-pc {
+    display: none;
+  }
+
+  .hero-wave-ph {
+    display: inline;
+  }
+
   /* Tablet/mobile: move the level nav to its own centered row so the wider
      icons never collide with the brand logo. */
   .topbar {
@@ -2522,10 +2608,10 @@ body:not(.subpage-active) main {
     width: 100%;
   }
 
-  /* Shorter wave on mobile so the in-flow image below the copy only tucks its
-     base behind the white curve instead of being half-covered. */
+  /* The round hill on phones (D103): 120px at 390 wide, x width/390 like
+     the scene, at most x1.9 (228px). */
   .hero-wave {
-    height: 96px;
+    height: min(30.77vw, 228px);
   }
 
   /* Keep the two store buttons on one row, sharing the width evenly. Shrink the
@@ -2610,13 +2696,14 @@ body:not(.subpage-active) main {
     font-size: 40px;
   }
 
-  /* Room for the scene under the buttons. The cast scales with the width
-     (MODES.ph x width/390) while the wave stays 96px, hence a fixed part plus
-     a width part: 390 -> 189px, the same height the old character image took,
-     so the phone hero keeps its height. */
+  /* Room for the scene under the buttons (D103): everything below them —
+     the grid gap (14px), this box and the bottom padding (12px) — is
+     62.5vw = 243.75px at 390 wide, so the hero is the prototype's 410px
+     there, and it grows with the width like the scene (x width/390, at most
+     x1.9 = 463px). The boy's head then stays ~21px x that under the buttons. */
   .hero-stage {
     width: 100%;
-    height: calc(80px + 28vw);
+    height: calc(min(62.5vw, 463px) - 26px);
   }
 
   .content-v2-inner {

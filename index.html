@@ -250,11 +250,10 @@
                        title wrapping) exactly as before, and on phones it
                        reserves the scene's height under the buttons. -->
                   <div class="hero-stage" aria-hidden="true"></div>
-                  <!-- Story scene (hero-scene.js, D102): one layer over the
-                       whole grid (= the title's content box), under the copy
-                       and the white wave. The three PC-only pictures get a
-                       1x1 stand-in below 1024px so phones never download
-                       them. -->
+                  <!-- Story scene (hero-scene.js, D102; D103 = the same 8
+                       pictures at every width): one layer over the whole grid
+                       (= the title's content box), under the copy and the
+                       white wave. -->
                   <div
                     class="hero-scene"
                     id="heroScene"
@@ -296,40 +295,24 @@
                     </div>
                     <div class="hero-scene-el" data-k="elephant">
                       <div class="hero-scene-in">
-                        <picture>
-                          <source
-                            media="(max-width: 1023px)"
-                            srcset="
-                              data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
-                            "
-                          />
-                          <img
-                            src="assets/hero-scene/elephant.webp"
-                            width="409"
-                            height="420"
-                            alt=""
-                            draggable="false"
-                          />
-                        </picture>
+                        <img
+                          src="assets/hero-scene/elephant.webp"
+                          width="409"
+                          height="420"
+                          alt=""
+                          draggable="false"
+                        />
                       </div>
                     </div>
                     <div class="hero-scene-el" data-k="chameleon">
                       <div class="hero-scene-in">
-                        <picture>
-                          <source
-                            media="(max-width: 1023px)"
-                            srcset="
-                              data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
-                            "
-                          />
-                          <img
-                            src="assets/hero-scene/chameleon.webp"
-                            width="336"
-                            height="420"
-                            alt=""
-                            draggable="false"
-                          />
-                        </picture>
+                        <img
+                          src="assets/hero-scene/chameleon.webp"
+                          width="336"
+                          height="420"
+                          alt=""
+                          draggable="false"
+                        />
                       </div>
                     </div>
                     <div class="hero-scene-el" data-k="boy">
@@ -356,21 +339,13 @@
                     </div>
                     <div class="hero-scene-el" data-k="dog">
                       <div class="hero-scene-in">
-                        <picture>
-                          <source
-                            media="(max-width: 1023px)"
-                            srcset="
-                              data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
-                            "
-                          />
-                          <img
-                            src="assets/hero-scene/dog.webp"
-                            width="202"
-                            height="420"
-                            alt=""
-                            draggable="false"
-                          />
-                        </picture>
+                        <img
+                          src="assets/hero-scene/dog.webp"
+                          width="202"
+                          height="420"
+                          alt=""
+                          draggable="false"
+                        />
                       </div>
                     </div>
                     <div class="hero-scene-glow"></div>
@@ -385,8 +360,19 @@
               preserveAspectRatio="none"
               focusable="false"
             >
+              <!-- PC (>= 1024px). -->
               <path
+                class="hero-wave-pc"
                 d="M0 120C210 116 390 86 620 54C840 23 1062 4 1300 24C1518 42 1725 91 2048 120V220H0Z"
+              ></path>
+              <!-- Phones and tablets (<= 1023px, D103): one round hill — the
+                   prototype's WAVE_PH (viewBox 0 0 390 120,
+                   "M0 80C62 40 140 22 205 22C282 22 348 42 390 66V120H0Z")
+                   mapped into this 2048 x 220 box (x 2048/390, y 220/120):
+                   with preserveAspectRatio="none" it draws the same curve. -->
+              <path
+                class="hero-wave-ph"
+                d="M0 146.667C325.579 73.333 735.179 40.333 1076.513 40.333C1480.862 40.333 1827.446 77 2048 121V220H0Z"
               ></path>
             </svg>
           </div>

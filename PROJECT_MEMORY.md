@@ -17,12 +17,12 @@ History, old backlog, open questions → `docs/PROJECT_MEMORY-archive.md`. Doc m
 
 ## ⏳ In-progress work
 
-Live = **`62aa164`** (`2026-12-05`: D98-7 편집기 시험 안내 삭제; `451f001` D98-6b·6c; `8a441b8` D98 레벨 배경 시험 5월 4쪽; D97 `e77cfd5` 표지 webp→jpg). Older: archive.
+Live = **`588fb43`** (`2026-12-06`: D102 메인 히어로 이야기책 장면; `62aa164` D98-7 편집기 시험 안내 삭제; `451f001` D98-6b·6c; `8a441b8` D98 레벨 배경 시험 5월 4쪽). Older: archive.
 
 - **교사자료실 게시판** (briefs `11-03`~`11-07`): live, 게시판 켬, 레벨별 자료실 켜짐. 2차-1 · 2차-2
   (글꼴 `board_font_ko/en`, 로그인 끝남 안내) · 이름 변경 '레벨별 자료실' · D77 나눔스퀘어라운드(굵게 EB) live. NOTES "수정 2차"~.
   D81 ZIP · D82 하루 1,000 · D85 목록 정돈 live `11/09` (archive).
-- D87~D89 뒤로·앞으로, D93 가이드 사진 → archive (`11/30`); D90·D91 학생 활동 → archive (`12/02`).
+- D87~D91·D93 → archive (`11/30`, `12/02`).
 - **D95 Bunny** (live `2026-11-30`: 운영 SQL 3단계 통과 + 푸시) kind `bunny`, `bunnyPlayer`, 기록 + SQL, 관리자 문구. NOTES "Bunny".
 - **D98 끝 (`12/05`):** 레벨 공통 배경 10쪽(레벨 기본값 = 5월 배치, 편집기 '책 캐릭터' 18장), 운영 page2 = 레벨 기본값만(월 행 0) →
   배경 변경은 [레벨 기본값으로 저장] 한 번. 세로 짧은 노트북의 가운데 아래 일부 가림은 그대로 둠. NOTES "레벨 공통 배경 시험".
@@ -40,7 +40,7 @@ Live = **`62aa164`** (`2026-12-05`: D98-7 편집기 시험 안내 삭제; `451f0
     `2026-11-02`** (a slot = a file OR a Google Drive file ID; 월간 3~12월 + 3 new kinds = 62 slots, 2-column cards,
     month panel, admin level tabs).
 - **User:** iPhone real-device check (2B); Naver QR 70 codes (`qr/qr-list.csv`); TPS songs → own Vimeo.
-- **Home hero motion** — D102 live (`12/06`): storybook scene `hero-scene.js` + `assets/hero-scene/` (8 webp), once per tab; old `assets/hero-rig-*.png` kept (tidy later). Keep `hero-cast-v1`.
+- **Home hero** — **D103 live** (`12/07`; `hero-scene.js`, 8 webp, once per tab): 8 characters at all widths; phone/tablet stacked, round hill, sun behind Google Play; 5 random seagull flights; 1181–1215 buttons fixed (title column min 390px). Keep `hero-rig-*`·`hero-cast-v1`.
 
 ## PM decisions (`2026-10-31`, D36–D40)
 

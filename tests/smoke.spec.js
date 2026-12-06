@@ -250,7 +250,10 @@ const HERO_CLEARANCE = () => {
   const dl = document.querySelector(".app-downloads");
   const w = wave.getBoundingClientRect();
   const d = dl.getBoundingClientRect();
-  const path = wave.querySelector("path");
+  // Two curves since D103 (PC wave / phone-tablet hill): the one that shows.
+  const path = [...wave.querySelectorAll("path")].find(
+    (p) => getComputedStyle(p).display !== "none",
+  );
   const total = path.getTotalLength();
   const curveYatX = (svgX) => {
     let lo = 0;
