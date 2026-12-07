@@ -733,7 +733,7 @@ deploying for client review. The app is **live**: https://new-app0607.vercel.app
 - **GitHub:** https://github.com/crspiegel/new-app_0607 (public, branch `master`, remote `origin`).
 - **Vercel:** project `new-app_0607`, connected to the GitHub repo → `git push` = auto production
   deploy. **Static, no build** (`vercel.json` + `.vercelignore`; see `NOTES.md` for why no Vite build).
-- **Accounts:** GitHub + Vercel are **`crspiegel` / crspiegel@gmail.com** (NOT any `wechange2023*`
+- **Accounts:** GitHub + Vercel are **`crspiegel`** (NOT any `wechange2023*`
   account). `git push` works (gh is the credential helper via `gh auth setup-git`).
 - **Custom domain:** `cambridgereading.com` (registered at **Gabia**), connected `2026-07-15` via
   Gabia DNS records (nameservers unchanged). `www` = primary, apex → `www` (308). Live vercel.app URL

@@ -17,7 +17,7 @@ History, old backlog, open questions → `docs/PROJECT_MEMORY-archive.md`. Doc m
 
 ## ⏳ In-progress work
 
-Live = **`588fb43`** (`2026-12-06`: D102 메인 히어로 이야기책 장면; `62aa164` D98-7 편집기 시험 안내 삭제; `451f001` D98-6b·6c; `8a441b8` D98 레벨 배경 시험 5월 4쪽). Older: archive.
+Live = **`df72fa2`** (`2026-12-07`: D103 히어로 4판·태블릿 위아래; `588fb43` D102 메인 히어로 이야기책 장면; `62aa164` D98-7 편집기 시험 안내 삭제; `451f001` D98-6b·6c). Older: archive.
 
 - **교사자료실 게시판** (briefs `11-03`~`11-07`): live, 게시판 켬, 레벨별 자료실 켜짐. 2차-1 · 2차-2
   (글꼴 `board_font_ko/en`, 로그인 끝남 안내) · 이름 변경 '레벨별 자료실' · D77 나눔스퀘어라운드(굵게 EB) live. NOTES "수정 2차"~.

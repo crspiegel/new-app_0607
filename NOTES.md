@@ -22,7 +22,7 @@ similar work** so the same problems don't recur. Append to this as you learn mor
 
 ## Accounts & git credentials
 
-- The correct account for **both GitHub and Vercel** is **`crspiegel` / crspiegel@gmail.com**.
+- The correct account for **both GitHub and Vercel** is **`crspiegel`**.
   Earlier sessions logged into the wrong accounts (`wechange2023-5631` on Vercel,
   `wechange2023-debug` on GitHub). Always check `npx vercel whoami` / `gh auth status` before
   any outward action.

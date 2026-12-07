@@ -22,7 +22,7 @@ HTML/CSS/JS + Vite (dev) + Playwright. Core files: `index.html`, `styles.css`, `
 
 - **Commands:** `npm.cmd run dev` (local) · `npm.cmd run qa` (verify = checks + Playwright).
   On Windows PowerShell use `npm.cmd`. `qa` also runs Prettier over `*.md`.
-- **Accounts (outward actions):** GitHub + Vercel are **`crspiegel` / crspiegel@gmail.com**
+- **Accounts (outward actions):** GitHub + Vercel are **`crspiegel`**
   (NOT any `wechange2023*`). Live site: https://new-app0607.vercel.app
   Claude Code의 Vercel 플러그인 도구는 이 프로젝트와 다른 계정에 연결되어 있으므로 이 프로젝트에는
   쓰지 않는다.
